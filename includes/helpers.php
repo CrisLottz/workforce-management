@@ -79,6 +79,7 @@ const MAX_SHIFT_MINUTES = 16 * 60;
  *
  * $punches: arrays with `key` (who it belongs to), `name`, `type` ('entrada' or 'salida'), `date` and
  * `time` (as recorded), `at` ('Y-m-d H:i:s' local time) and `tz` (the timezone it was taken in).
+ * They may come in any order, except that punches of the same second must come in the order recorded.
  *
  * Returns rows with `key`, `name`, `date`, `first_in`, `last_out`, `last_out_date` (the day of that
  * clock-out, later than `date` for an overnight shift), `minutes`, `open` (the time of the open

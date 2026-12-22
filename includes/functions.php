@@ -595,7 +595,7 @@ function getDailySummary(?string $date, ?string $employee): array
     $punches = array_map(static fn (array $r): array => [
         'key' => recordOwnerKey($r), 'name' => $r['full_name'], 'type' => $r['record_type'],
         'date' => $r['record_date'], 'time' => $r['record_time'], 'at' => $r['recorded_at'], 'tz' => $r['timezone'],
-    ], $records);
+    ], array_reverse($records)); // oldest first, so punches of the same second keep their order (issue #53)
     $rows = dailySummary($punches);
     return $from === null ? $rows : array_values(array_filter($rows, static fn (array $row): bool => $row['date'] === $date));
 }
