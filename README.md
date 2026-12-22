@@ -99,7 +99,7 @@ Change them before anyone else can reach the app.
 | Scheduler | `scheduler/` | `scheduler_users` | `scheduler_email` |
 | Administrator | `admin/` | `admin_users` | `admin_user_id` |
 
-Each role has its own session key, so one browser can be signed in as an administrator and as an employee in two tabs at once.
+Each role has its own session key, so one browser can be signed in as an administrator and as an employee in two tabs at once, and logging out of one leaves the other signed in.
 
 ```
 index.php        role picker
@@ -120,6 +120,7 @@ What the code does:
 - **Passwords:** hashed with `password_hash()` (bcrypt).
 - **SQL:** every query that takes user input is a PDO prepared statement.
 - **Output:** escaped with `htmlspecialchars` through the `e()` helper.
+- **Sessions:** the cookie is `HttpOnly` and `SameSite=Lax`, and `Secure` over HTTPS. PHP refuses session IDs it didn't create, and signing in issues a new one. Signing out ends only that role.
 - **Forms:** every form carries a per-session CSRF token, checked on the server before anything changes, and deletes are POST forms, never links.
 - **Photo uploads:** checked by their real MIME type (`finfo`, not the browser's claim), limited to 5 MB, and saved under random names.
 

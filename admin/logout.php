@@ -1,6 +1,5 @@
 <?php
-require_once __DIR__ . '/../includes/config.php';
-session_unset();
-session_destroy();
+require_once __DIR__ . '/../includes/functions.php';
+signOut('admin');
 header('Location: login.php');
 exit;

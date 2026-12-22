@@ -29,6 +29,16 @@ final class Client
 
     public function __construct(private string $base) {}
 
+    public function cookie(string $name): ?string
+    {
+        return $this->cookies[$name] ?? null;
+    }
+
+    public function setCookie(string $name, string $value): void
+    {
+        $this->cookies[$name] = $value;
+    }
+
     public function get(string $path): Response
     {
         return $this->send('GET', $path);
@@ -378,6 +388,43 @@ try {
         $scheduler->get('/scheduler/logout.php')->expectRedirect('login.php');
         $admin->get('/admin/logout.php')->expectRedirect('login.php');
         $admin->get('/admin/dashboard.php')->expectRedirect('login.php');
+    });
+
+    step('the session cookie is HttpOnly and SameSite=Lax', function () use ($base) {
+        $page = (new Client($base))->get('/empleado.php');
+        $cookie = implode("\n", $page->headers['set-cookie'] ?? []);
+        if (!preg_match('/^PHPSESSID=.*;\s*HttpOnly/mi', $cookie) || !preg_match('/^PHPSESSID=.*;\s*SameSite=Lax/mi', $cookie)) {
+            throw new Failure("session cookie without HttpOnly or SameSite=Lax: $cookie");
+        }
+    });
+
+    step('a planted session ID is refused, and signing in gets a new one', function () use ($base) {
+        $victim = new Client($base);
+        $victim->setCookie('PHPSESSID', 'planted0000000000000000000000001');
+        $victim->get('/empleado.php');
+        if ($victim->cookie('PHPSESSID') === 'planted0000000000000000000000001') {
+            throw new Failure('the server accepted a session ID it never created');
+        }
+        $before = $victim->cookie('PHPSESSID');
+        $victim->post('/empleado.php', ['action' => 'login', 'email' => 'john@example.com', 'password' => 'password123'])
+            ->expectRedirect('empleado.php');
+        if ($victim->cookie('PHPSESSID') === $before) {
+            throw new Failure('signing in kept the same session ID');
+        }
+    });
+
+    step('logging out of one role keeps the others signed in', function () use ($base) {
+        $both = new Client($base);
+        $both->get('/empleado.php');
+        $both->post('/empleado.php', ['action' => 'login', 'email' => 'john@example.com', 'password' => 'password123'])
+            ->expectRedirect('empleado.php');
+        $both->get('/admin/login.php');
+        $both->post('/admin/login.php', ['username' => 'admin', 'password' => 'Admin123*'])->expectRedirect('dashboard.php');
+        $both->get('/admin/logout.php')->expectRedirect('login.php');
+        $both->get('/admin/dashboard.php')->expectRedirect('login.php');
+        $both->get('/empleado.php')->expectStatus(200)->expectText('?logout=1');
+        $both->get('/empleado.php?logout=1')->expectRedirect('empleado.php');
+        $both->get('/empleado.php')->expectNoText('?logout=1')->expectText('name="password"');
     });
 
     $logged = is_file($errorLog) ? trim((string) file_get_contents($errorLog)) : '';

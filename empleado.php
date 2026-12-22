@@ -7,7 +7,7 @@ $messageType = 'success';
 
 // Cerrar sesión del empleado
 if (isset($_GET['logout'])) {
-    unset($_SESSION['employee_id'], $_SESSION['employee_name']);
+    signOut('employee');
     header('Location: empleado.php');
     exit;
 }
@@ -23,8 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $emp = $stmt->fetch();
         
         if ($emp && password_verify($password, $emp['password_hash'])) {
-            $_SESSION['employee_id'] = $emp['id'];
-            $_SESSION['employee_name'] = $emp['full_name'];
+            signIn('employee', ['employee_id' => $emp['id'], 'employee_name' => $emp['full_name']]);
             header('Location: empleado.php');
             exit;
         } else {

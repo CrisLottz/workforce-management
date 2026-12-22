@@ -1,8 +1,4 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 define('APP_NAME', 'TimeTrack Pro PHP');
 define('APP_TIMEZONE', 'America/Denver'); // Change this to your local timezone
 
@@ -20,3 +16,21 @@ if (!is_dir(UPLOAD_PATH)) {
 }
 
 date_default_timezone_set(APP_TIMEZONE);
+
+// The one place the session starts (issue #18). Its cookie can't be read by scripts (HttpOnly), isn't
+// sent with other sites' form posts (SameSite=Lax) and travels only over HTTPS when the app is served
+// that way. Strict mode makes PHP refuse a session ID it didn't create itself, so nobody can plant one.
+if (session_status() === PHP_SESSION_NONE) {
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'secure' => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    session_start();
+}

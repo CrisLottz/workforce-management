@@ -1,6 +1,5 @@
 <?php
-session_start();
-unset($_SESSION['scheduler_email']);
-session_destroy();
+require_once __DIR__ . '/../includes/functions.php';
+signOut('scheduler');
 header('Location: login.php');
 exit;
