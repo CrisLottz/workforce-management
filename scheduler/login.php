@@ -4,7 +4,7 @@ require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/lang.php';
 
-if (isset($_SESSION['scheduler_email'])) {
+if (currentScheduler() !== null) {
     header('Location: index.php');
     exit;
 }
@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $user = $stmt->fetch();
 
     if ($user && password_verify($password, $user['password_hash'])) {
-        signIn('scheduler', ['scheduler_email' => $user['email']]);
+        signIn('scheduler', ['scheduler_id' => $user['id']]);
         header('Location: index.php');
         exit;
     } else {

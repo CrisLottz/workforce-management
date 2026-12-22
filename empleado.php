@@ -12,6 +12,10 @@ if (isset($_GET['logout'])) {
     exit;
 }
 
+// The signed-in employee, loaded from the database: null if nobody is signed in, or if the
+// account was deleted since (issue #13).
+$me = currentEmployee();
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // A. LÓGICA DE LOGIN
     if (isset($_POST['action']) && $_POST['action'] === 'login') {
@@ -23,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $emp = $stmt->fetch();
         
         if ($emp && password_verify($password, $emp['password_hash'])) {
-            signIn('employee', ['employee_id' => $emp['id'], 'employee_name' => $emp['full_name']]);
+            signIn('employee', ['employee_id' => $emp['id']]);
             header('Location: empleado.php');
             exit;
         } else {
@@ -32,9 +36,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } 
     // B. LÓGICA DE REGISTRO (PUNCH)
-    elseif (isset($_POST['record_type']) && !empty($_SESSION['employee_id'])) {
+    elseif (isset($_POST['record_type']) && $me !== null) {
         try {
-            $fullName = $_SESSION['employee_name'];
+            $fullName = $me['full_name'];
             $recordType = $_POST['record_type'] ?? '';
             $latitude = trim($_POST['latitude'] ?? '');
             $longitude = trim($_POST['longitude'] ?? '');
@@ -91,10 +95,10 @@ $scheduleToday = null;
 $lateAlert = false;
 $hasPunchedIn = false;
 
-if (!empty($_SESSION['employee_id'])) {
+if ($me !== null) {
     // 1. Obtener el estado actual (Entrada/Salida)
     $stmtUser = db()->prepare("SELECT * FROM attendance_records WHERE record_date = ? AND full_name = ? ORDER BY recorded_at DESC LIMIT 1");
-    $stmtUser->execute([$today, $_SESSION['employee_name']]);
+    $stmtUser->execute([$today, $me['full_name']]);
     $lastRecord = $stmtUser->fetch();
 
     if ($lastRecord) {
@@ -104,12 +108,12 @@ if (!empty($_SESSION['employee_id'])) {
 
     // 2. Revisar si ya registró entrada el día de hoy (para la alerta)
     $stmtPunch = db()->prepare("SELECT COUNT(*) FROM attendance_records WHERE record_date = ? AND full_name = ? AND record_type = 'entrada'");
-    $stmtPunch->execute([$today, $_SESSION['employee_name']]);
+    $stmtPunch->execute([$today, $me['full_name']]);
     $hasPunchedIn = $stmtPunch->fetchColumn() > 0;
 
     // 3. Obtener el horario agendado para hoy
     $stmtSched = db()->prepare("SELECT * FROM schedules WHERE employee_name = ? AND schedule_date = ?");
-    $stmtSched->execute([$_SESSION['employee_name'], $today]);
+    $stmtSched->execute([$me['full_name'], $today]);
     $scheduleToday = $stmtSched->fetch();
 
     // 4. Calcular "Alerta Roja" si está tarde
@@ -146,7 +150,7 @@ if (!empty($_SESSION['employee_id'])) {
         <div class="alert alert-<?= $messageType === 'success' ? 'success' : 'error' ?>"><?= e($message) ?></div>
     <?php endif; ?>
 
-    <?php if (empty($_SESSION['employee_id'])): ?>
+    <?php if ($me === null): ?>
         <div class="top-actions" style="margin-bottom:1rem;">
             <div class="hint"><?= t('identify_hint') ?></div>
             <a class="btn btn-primary" href="admin/login.php"><?= t('go_admin_panel') ?></a>
@@ -173,7 +177,7 @@ if (!empty($_SESSION['employee_id'])) {
 
     <?php else: ?>
         <div class="top-actions" style="margin-bottom:1rem;">
-            <div class="hint"><?= t('logged_in_as') ?> <strong><?= e($_SESSION['employee_name']) ?></strong> | <?= t('mandatory_timezone') ?> <strong><?= e(APP_TIMEZONE) ?></strong></div>
+            <div class="hint"><?= t('logged_in_as') ?> <strong><?= e($me['full_name']) ?></strong> | <?= t('mandatory_timezone') ?> <strong><?= e(APP_TIMEZONE) ?></strong></div>
             <div class="actions">
                 <a class="btn btn-secondary" href="?logout=1"><?= t('logout') ?></a>
                 <a class="btn btn-primary" href="admin/login.php"><?= t('admin_panel_link') ?></a>

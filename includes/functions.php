@@ -14,9 +14,9 @@ function e(?string $value): string
 // planted before is worthless; signing out removes only that role's keys.
 // ---------------------------------------------------------------------------
 const ROLE_SESSION_KEYS = [
-    'employee' => ['employee_id', 'employee_name'],
-    'scheduler' => ['scheduler_email'],
-    'admin' => ['admin_user_id', 'admin_username'],
+    'employee' => ['employee_id'],
+    'scheduler' => ['scheduler_id'],
+    'admin' => ['admin_user_id'],
 ];
 
 function signIn(string $role, array $values): void
@@ -46,17 +46,66 @@ function signOut(string $role): void
     session_regenerate_id(true);
 }
 
-function isAdminLoggedIn(): bool
+// ---------------------------------------------------------------------------
+// Who is signed in (issue #13)
+// A session only remembers an account's id. Every request loads that account from the database, so
+// deleting an account ends its open sessions at their next request, and a renamed account shows its
+// new name at once.
+// ---------------------------------------------------------------------------
+// $table and $columns come only from the three functions below, never from a request.
+function currentAccount(string $role, string $table, string $columns): ?array
 {
-    return !empty($_SESSION['admin_user_id']);
+    $key = ROLE_SESSION_KEYS[$role][0];
+    if (empty($_SESSION[$key])) {
+        return null;
+    }
+    $stmt = db()->prepare("SELECT $columns FROM $table WHERE id = ?");
+    $stmt->execute([(int) $_SESSION[$key]]);
+    $account = $stmt->fetch() ?: null;
+    if ($account === null) {
+        signOut($role); // the account was deleted while signed in
+    }
+    return $account;
 }
 
-function requireAdmin(): void
+function currentEmployee(): ?array
 {
-    if (!isAdminLoggedIn()) {
+    return currentAccount('employee', 'employees', 'id, full_name, email');
+}
+
+function currentScheduler(): ?array
+{
+    return currentAccount('scheduler', 'scheduler_users', 'id, email');
+}
+
+function currentAdmin(): ?array
+{
+    return currentAccount('admin', 'admin_users', 'id, username');
+}
+
+function isAdminLoggedIn(): bool
+{
+    return currentAdmin() !== null;
+}
+
+function requireAdmin(): array
+{
+    $admin = currentAdmin();
+    if ($admin === null) {
         header('Location: login.php');
         exit;
     }
+    return $admin;
+}
+
+function requireScheduler(): array
+{
+    $scheduler = currentScheduler();
+    if ($scheduler === null) {
+        header('Location: login.php');
+        exit;
+    }
+    return $scheduler;
 }
 
 // ---------------------------------------------------------------------------

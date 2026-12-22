@@ -4,10 +4,7 @@ require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/lang.php';
 
-if (!isset($_SESSION['scheduler_email'])) {
-    header('Location: login.php');
-    exit;
-}
+$scheduler = requireScheduler();
 
 $pdo = db();
 $message = '';
@@ -85,7 +82,7 @@ if ($selectedEmp) {
     <div class="header-content">
         <div class="logo"><span>📅</span><span><?= t('scheduler_panel') ?></span></div>
         <div class="actions">
-            <span class="role-badge">Scheduler: <?= e($_SESSION['scheduler_email']) ?></span>
+            <span class="role-badge">Scheduler: <?= e($scheduler['email']) ?></span>
             <?= langSwitcher() ?>
             <a class="logout-link" href="logout.php"><?= t('logout') ?></a>
         </div>

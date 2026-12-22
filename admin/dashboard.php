@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/lang.php';
-requireAdmin();
+$admin = requireAdmin();
 
 $messageEmp = null;
 $messageEmpType = 'success';
@@ -115,7 +115,7 @@ $avgHours = $durationCount ? round(($totalMinutes / 60) / $durationCount, 1) . '
     <div class="header-content">
         <div class="logo"><span>📊</span><span><?= t('admin_panel_title') ?></span></div>
         <div class="actions">
-            <span class="role-badge"><?= t('user_label') ?> <?= e($_SESSION['admin_username'] ?? 'admin') ?></span>
+            <span class="role-badge"><?= t('user_label') ?> <?= e($admin['username']) ?></span>
             <?= langSwitcher() ?>
             <a class="logout-link" href="logout.php"><?= t('logout') ?></a>
         </div>
