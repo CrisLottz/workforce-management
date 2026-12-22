@@ -364,6 +364,18 @@ function locationCell(array $record): string
     return $html;
 }
 
+/** A punch type as people read it: Clock In / Clock Out, Entrada / Salida (issue #6). The stored value stays. */
+function recordTypeLabel(string $type): string
+{
+    return t($type === 'salida' ? 'clock_out' : 'clock_in');
+}
+
+/** "1 record", "2 records", in the current language. */
+function recordCount(int $count): string
+{
+    return sprintf(t($count === 1 ? 'record_count_one' : 'record_count'), $count);
+}
+
 /** An employee's latest punch, of any day, or null. */
 function lastPunch(int $employeeId): ?array
 {

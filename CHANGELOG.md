@@ -48,6 +48,7 @@ Versions are `MAJOR.MINOR.PATCH`, tagged `vX.Y.Z` on `main`. The first version w
 - **The dashboard pages its records** (issue #23): *Detailed records* shows 50 per page, with the filters kept in the page links and after a delete; thumbnails load lazily; *Total filtered* is counted by SQL; and the CSV export streams rows instead of loading them all into memory.
 - **Errors don't leak details** (issue #24): only the app's own messages, now a `UserFacingException`, are shown as they are. Any other error, such as a database or disk failure, shows a generic *Something went wrong* (with a 500 status when it stops the page) and its details go to the server's error log. A new `APP_DEBUG` setting (off by default) shows them on the page for development, and `display_errors` follows it.
 - **A wider week grid in the scheduler** (issue #25): the seven day cards share one row on a desktop with the full 12-hour time visible, and wrap to fewer columns on narrower screens. The header badge is translated, and the scheduler's, portal's and employee panel's page styles moved into `assets/style.css`.
+- **Labels read in the page's language** (issue #6): record types show as *Clock In* / *Clock Out* (*Entrada* / *Salida*) instead of `ENTRADA` / `SALIDA`, and counts agree in number ("1 record", "2 records"). Spanish strings that were left half in English (*DÍA OFF*, *Panel Scheduler*, *Acceso Scheduler*, *Login Administrador*) are translated, and the save button no longer shows 💾 twice. The CSV keeps `entrada` / `salida`.
 
 ## Before this changelog (03/2026 – 06/2026)
 

@@ -108,7 +108,6 @@ $_translations = [
     'no_location'           => 'No location',
     'name'                  => 'Name',
     'delete'                => 'Delete',
-    'records'               => 'records',
 
     // ---- Portal (index.php) ----------------------------------------------
     'portal_title'          => 'Access Portal | Attendance Control',
@@ -142,7 +141,7 @@ $_translations = [
     'loading_date'          => 'Loading date...',
     'my_schedule_today'     => '📅 My Schedule (Today)',
     'no_schedule_today'     => 'You have no schedule assigned for today.',
-    'day_off'               => 'DAY OFF',
+    'day_off'               => 'Day off',
     'late_alert'            => '⚠️ YOU HAVE NOT CLOCKED IN AND YOUR SHIFT HAS STARTED.',
     'your_current_status'   => 'Your Current Status',
     'your_last_record'      => 'Your Last Record',
@@ -160,7 +159,7 @@ $_translations = [
     'geo_unsupported'       => 'Browser does not support geolocation.',
 
     // ---- Admin Login -----------------------------------------------------
-    'admin_login_title'     => 'Admin Login',
+    'admin_login_title'     => 'Administrator Login',
     'admin_access'          => 'Admin Access',
     'password_required_badge' => 'Password required',
     'enter_panel'           => 'Enter panel',
@@ -231,7 +230,7 @@ $_translations = [
     'day_thursday'          => 'Thursday',
     'day_friday'            => 'Friday',
     'day_saturday'          => 'Saturday',
-    'save_weekly_schedule'  => '💾 Save Weekly Schedule',
+    'save_weekly_schedule'  => 'Save Weekly Schedule',
     'schedule_updated'      => 'Weekly schedules for %s updated successfully.',
 
     // ---- functions.php error messages ------------------------------------
@@ -324,7 +323,7 @@ $_translations = [
     'location_approximate'  => 'Approximate',
 
     // ---- Pagination --------------------------------------------------------
-    'pagination_showing'    => 'Showing %1$d–%2$d of %3$d records',
+    'pagination_showing'    => 'Showing %1$d–%2$d of %3$s',
     'page_previous'         => '← Previous',
     'page_next'             => 'Next →',
 
@@ -334,6 +333,10 @@ $_translations = [
 
     // ---- Scheduler ---------------------------------------------------------
     'scheduler_badge'       => 'Scheduler: %s',
+
+    // ---- Record types and counts -------------------------------------------
+    'record_count_one'      => '%d record',
+    'record_count'          => '%d records',
 ],
 
 // =========================================================================
@@ -361,7 +364,6 @@ $_translations = [
     'no_location'           => 'Sin ubicación',
     'name'                  => 'Nombre',
     'delete'                => 'Eliminar',
-    'records'               => 'registros',
 
     // ---- Portal (index.php) ----------------------------------------------
     'portal_title'          => 'Portal de Accesos | Control de Asistencia',
@@ -395,7 +397,7 @@ $_translations = [
     'loading_date'          => 'Cargando fecha...',
     'my_schedule_today'     => '📅 Mi Horario (Hoy)',
     'no_schedule_today'     => 'No tienes un horario asignado para hoy.',
-    'day_off'               => 'DÍA OFF',
+    'day_off'               => 'Día libre',
     'late_alert'            => '⚠️ NO HAS REGISTRADO ENTRADA Y YA PASÓ TU HORA.',
     'your_current_status'   => 'Tu Estado Actual',
     'your_last_record'      => 'Tu Último Registro',
@@ -413,7 +415,7 @@ $_translations = [
     'geo_unsupported'       => 'El navegador no soporta geolocalización.',
 
     // ---- Admin Login -----------------------------------------------------
-    'admin_login_title'     => 'Login Administrador',
+    'admin_login_title'     => 'Inicio de sesión del administrador',
     'admin_access'          => 'Acceso Administrador',
     'password_required_badge' => 'Contraseña obligatoria',
     'enter_panel'           => 'Ingresar al panel',
@@ -468,12 +470,12 @@ $_translations = [
     'csv_timezone'          => 'Zona Horaria',
 
     // ---- Scheduler Login -------------------------------------------------
-    'scheduler_access'      => '📅 Acceso Scheduler',
+    'scheduler_access'      => '📅 Acceso del planificador',
     'incorrect_credentials' => 'Credenciales incorrectas.',
     'enter_btn'             => 'Ingresar',
 
     // ---- Scheduler Panel -------------------------------------------------
-    'scheduler_panel'       => 'Panel Scheduler',
+    'scheduler_panel'       => 'Panel del planificador',
     'select_week_employee'  => '1. Seleccionar Semana y Empleado',
     'any_date_in_week'      => 'Cualquier fecha de la semana a gestionar',
     'assign_schedules'      => '2. Asignar Horarios (Semana del %s)',
@@ -484,7 +486,7 @@ $_translations = [
     'day_thursday'          => 'Jueves',
     'day_friday'            => 'Viernes',
     'day_saturday'          => 'Sábado',
-    'save_weekly_schedule'  => '💾 Guardar Horario Semanal',
+    'save_weekly_schedule'  => 'Guardar horario semanal',
     'schedule_updated'      => 'Horarios semanales de %s actualizados correctamente.',
 
     // ---- functions.php error messages ------------------------------------
@@ -577,7 +579,7 @@ $_translations = [
     'location_approximate'  => 'Aproximada',
 
     // ---- Pagination --------------------------------------------------------
-    'pagination_showing'    => 'Mostrando %1$d–%2$d de %3$d registros',
+    'pagination_showing'    => 'Mostrando %1$d–%2$d de %3$s',
     'page_previous'         => '← Anterior',
     'page_next'             => 'Siguiente →',
 
@@ -587,6 +589,10 @@ $_translations = [
 
     // ---- Scheduler ---------------------------------------------------------
     'scheduler_badge'       => 'Planificador: %s',
+
+    // ---- Record types and counts -------------------------------------------
+    'record_count_one'      => '%d registro',
+    'record_count'          => '%d registros',
 ],
 
 ];
