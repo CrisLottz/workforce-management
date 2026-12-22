@@ -27,7 +27,7 @@ English · [Español](README.es.md)
 <tr>
 <td width="34%" valign="top">
 
-**Employee**: signs in from the phone and clocks in or out with a photo and the browser's location. They see their shift for today, and a warning if the shift started and they haven't clocked in.
+**Employee**: signs in from the phone and clocks in or out with a photo and the browser's location. They see their shift for today, a warning if the shift started and they haven't clocked in, and their own punches of the day; coworkers' photos and locations are only for administrators.
 
 <img src="docs/images/employee.png" alt="Employee panel on a phone: the clock, today's shift, current status and the clock-in form" width="100%">
 
