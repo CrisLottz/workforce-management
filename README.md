@@ -137,7 +137,7 @@ What the code does:
 GET /admin/export.php?date=YYYY-MM-DD&employee=<employee id>&type=entrada|salida
 ```
 
-All parameters are optional and match the dashboard's filters. `employee` is the id the dashboard's employee filter puts in its link (`name:<full name>` for older punches that belong to no account). It needs an administrator session. Columns: name, type, date, time, latitude, longitude, accuracy and timezone.
+All parameters are optional and match the dashboard's filters. `employee` is the id the dashboard's employee filter puts in its link (`name:<full name>` for older punches that belong to no account). It needs an administrator session. Columns: name, type, date, time, latitude, longitude, accuracy and timezone. The type is `entrada` (clock-in) or `salida` (clock-out) in every language, so exports made in English and in Spanish can be combined; the same values work in the `type` parameter.
 
 ## Tests
 

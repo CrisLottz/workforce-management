@@ -137,7 +137,7 @@ Lo que hace el código:
 GET /admin/export.php?date=AAAA-MM-DD&employee=<id del empleado>&type=entrada|salida
 ```
 
-Todos los parámetros son opcionales y equivalen a los filtros del panel. `employee` es el id que el filtro de empleado del panel pone en su enlace (`name:<nombre completo>` para marcaciones antiguas que no pertenecen a ninguna cuenta). Requiere sesión de administrador. Columnas: nombre, tipo, fecha, hora, latitud, longitud, precisión y zona horaria.
+Todos los parámetros son opcionales y equivalen a los filtros del panel. `employee` es el id que el filtro de empleado del panel pone en su enlace (`name:<nombre completo>` para marcaciones antiguas que no pertenecen a ninguna cuenta). Requiere sesión de administrador. Columnas: nombre, tipo, fecha, hora, latitud, longitud, precisión y zona horaria. El tipo es `entrada` o `salida` en todos los idiomas, así que se pueden combinar exportaciones hechas en inglés y en español; los mismos valores sirven en el parámetro `type`.
 
 ## Pruebas
 

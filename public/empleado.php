@@ -311,7 +311,7 @@ if ($me !== null) {
                         <tbody>
                         <?php foreach ($todayRecords as $record): ?>
                             <tr>
-                                <td><span class="badge badge-<?= e($record['record_type']) ?>"><?= strtoupper(e($record['record_type'])) ?></span></td>
+                                <td><span class="badge badge-<?= e($record['record_type']) ?>"><?= e(recordTypeLabel($record['record_type'])) ?></span></td>
                                 <td><?= e($record['record_time']) ?></td>
                                 <td>
                                     <?= locationCell($record) ?>

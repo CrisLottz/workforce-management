@@ -199,7 +199,7 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         saveWeek($scheduler, $john, $today, [$today => null])->expectRedirect('index.php');
         $employee->get('/empleado.php')->expectText('You have no schedule assigned for today.')->expectNoText(' PM - ');
         saveWeek($scheduler, $john, $today, [$today => 'off']);
-        $employee->get('/empleado.php')->expectText('DAY OFF');
+        $employee->get('/empleado.php')->expectText('Day off');
         saveWeek($scheduler, $john, $today, [$today => ['09:00', '17:00']]);
         $employee->get('/empleado.php')->expectText('9:00 AM - 5:00 PM');
     });
@@ -259,7 +259,15 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         $admin->get("/admin/dashboard.php?date=2026-03-03&employee=$john")->expectText('22:00:00')->expectText('06:00:00 <small')
             ->expectText('08h 00m');
         $admin->get("/admin/dashboard.php?date=2026-03-04&employee=$john")->expectNoText('without a clock-in');
-        $admin->get("/admin/dashboard.php?date=2026-03-05&employee=$john")->expectText('Open since 09:00:00');
+        $admin->get("/admin/dashboard.php?date=2026-03-05&employee=$john")->expectText('Open since 09:00:00')
+            ->expectText('1 record<')->expectNoText('1 records');
+        // Types and counts read in the page's language; the stored value stays entrada / salida (issue #6).
+        $admin->get("/admin/dashboard.php?date=2026-03-02&employee=$john")->expectText('4 records')
+            ->expectText('badge-entrada">Clock In<')->expectText('badge-salida">Clock Out<')->expectNoText('>ENTRADA<');
+        $admin->get("/admin/dashboard.php?date=2026-03-02&employee=$john&lang=es")->expectText('4 registros')
+            ->expectText('badge-entrada">Entrada<')->expectText('badge-salida">Salida<');
+        $admin->get("/admin/dashboard.php?date=2026-03-05&employee=$john")->expectText('1 registro<');
+        $admin->get('/admin/dashboard.php?lang=en');
         $admin->get("/admin/dashboard.php?date=2026-03-02&employee=$john&type=entrada&lang=es")->expectText('08h 12m')
             ->expectText('Tiempo trabajado');
         $admin->get('/admin/dashboard.php?lang=en');

@@ -392,7 +392,7 @@ $avgHours = $worked ? round(array_sum($worked) / count($worked) / 60, 1) . 'h' :
                     <div class="employee-avatar"><?= e(mb_strtoupper(mb_substr($item['name'], 0, 1))) ?></div>
                     <div>
                         <strong><?= e($item['name']) ?></strong><br>
-                        <span class="hint"><?= $date === '' ? e($item['date']) . ' · ' : '' ?><?= e((string)$item['count']) ?> <?= t('records') ?></span>
+                        <span class="hint"><?= $date === '' ? e($item['date']) . ' · ' : '' ?><?= e(recordCount((int) $item['count'])) ?></span>
                         <?php if ($item['open'] !== null): ?>
                             <br><span class="badge badge-entrada"><?= e(sprintf(t('open_since'), $item['open'])) ?></span>
                         <?php endif; ?>
@@ -432,7 +432,7 @@ $avgHours = $worked ? round(array_sum($worked) / count($worked) / 60, 1) . 'h' :
                     <?php foreach ($records as $record): ?>
                         <tr>
                             <td><?= e($record['full_name']) ?></td>
-                            <td><span class="badge badge-<?= e($record['record_type']) ?>"><?= strtoupper(e($record['record_type'])) ?></span></td>
+                            <td><span class="badge badge-<?= e($record['record_type']) ?>"><?= e(recordTypeLabel($record['record_type'])) ?></span></td>
                             <td><?= e($record['record_date']) ?></td>
                             <td><?= e($record['record_time']) ?></td>
                             <td>
@@ -456,7 +456,7 @@ $avgHours = $worked ? round(array_sum($worked) / count($worked) / 60, 1) . 'h' :
         <?php if ($counts['records'] > 0): ?>
             <nav class="pagination" aria-label="<?= e(t('detailed_records')) ?>">
                 <?php if ($page > 1): ?><a class="btn btn-secondary" href="<?= e($pageLink($page - 1)) ?>"><?= t('page_previous') ?></a><?php else: ?><span></span><?php endif; ?>
-                <span class="hint"><?= e(sprintf(t('pagination_showing'), ($page - 1) * RECORDS_PER_PAGE + 1, ($page - 1) * RECORDS_PER_PAGE + count($records), $counts['records'])) ?></span>
+                <span class="hint"><?= e(sprintf(t('pagination_showing'), ($page - 1) * RECORDS_PER_PAGE + 1, ($page - 1) * RECORDS_PER_PAGE + count($records), recordCount($counts['records']))) ?></span>
                 <?php if ($page < $pages): ?><a class="btn btn-secondary" href="<?= e($pageLink($page + 1)) ?>"><?= t('page_next') ?></a><?php else: ?><span></span><?php endif; ?>
             </nav>
         <?php endif; ?>
