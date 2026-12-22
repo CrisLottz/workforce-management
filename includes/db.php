@@ -50,6 +50,27 @@ function initializeDatabase(PDO $pdo): void
         created_at TEXT NOT NULL
     )");
 
+    // Weekly schedules: one row per employee and day. The unique key is what lets the scheduler's
+    // REPLACE INTO update a day instead of adding a second row for it.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS schedules (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        employee_name TEXT NOT NULL,
+        schedule_date TEXT NOT NULL,
+        start_time TEXT,
+        end_time TEXT,
+        is_off INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        UNIQUE(employee_name, schedule_date)
+    )");
+
+    // Scheduler accounts (the role that assigns shifts)
+    $pdo->exec("CREATE TABLE IF NOT EXISTS scheduler_users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        email TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    )");
+
     // 4. Sembrar Administrador por defecto
     $countAdmin = (int) $pdo->query("SELECT COUNT(*) FROM admin_users")->fetchColumn();
     if ($countAdmin === 0) {
@@ -77,5 +98,16 @@ function initializeDatabase(PDO $pdo): void
             $hashedPassword = password_hash($emp[2], PASSWORD_DEFAULT);
             $stmtEmp->execute([$emp[0], $emp[1], $hashedPassword, $now]);
         }
+    }
+
+    // 6. Seed a default scheduler account
+    $countScheduler = (int) $pdo->query("SELECT COUNT(*) FROM scheduler_users")->fetchColumn();
+    if ($countScheduler === 0) {
+        $stmtScheduler = $pdo->prepare("INSERT INTO scheduler_users (email, password_hash, created_at) VALUES (?, ?, ?)");
+        $stmtScheduler->execute([
+            'scheduler@example.com',
+            password_hash('password123', PASSWORD_DEFAULT),
+            date('Y-m-d H:i:s')
+        ]);
     }
 }
