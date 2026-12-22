@@ -27,7 +27,7 @@
 <tr>
 <td width="34%" valign="top">
 
-**Empleado**: entra desde el celular y marca su entrada o salida con una foto y la ubicación del navegador. Ve su turno de hoy, y un aviso si el turno ya empezó y no ha marcado entrada.
+**Empleado**: entra desde el celular y marca su entrada o salida con una foto y la ubicación del navegador. Ve su turno de hoy, un aviso si el turno ya empezó y no ha marcado entrada, y sus propias marcaciones del día; las fotos y ubicaciones de sus compañeros son solo para los administradores.
 
 <img src="docs/images/employee-es.png" alt="Panel del empleado en un celular: el reloj, el turno de hoy, el estado actual y el formulario de marcación" width="100%">
 

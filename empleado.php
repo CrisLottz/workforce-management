@@ -81,9 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $today = appDate();
-$stmt = db()->prepare("SELECT * FROM attendance_records WHERE record_date = ? ORDER BY recorded_at DESC");
-$stmt->execute([$today]);
-$todayRecords = $stmt->fetchAll();
+$todayRecords = [];
 
 // Determinar el último registro exclusivamente del usuario logueado
 $lastRecord = null;
@@ -96,6 +94,11 @@ $lateAlert = false;
 $hasPunchedIn = false;
 
 if ($me !== null) {
+    // 0. Only this employee's own punches: coworkers' photos and locations are for administrators (issue #14).
+    $stmtMine = db()->prepare("SELECT * FROM attendance_records WHERE record_date = ? AND full_name = ? ORDER BY recorded_at DESC");
+    $stmtMine->execute([$today, $me['full_name']]);
+    $todayRecords = $stmtMine->fetchAll();
+
     // 1. Obtener el estado actual (Entrada/Salida)
     $stmtUser = db()->prepare("SELECT * FROM attendance_records WHERE record_date = ? AND full_name = ? ORDER BY recorded_at DESC LIMIT 1");
     $stmtUser->execute([$today, $me['full_name']]);
@@ -258,7 +261,6 @@ if ($me !== null) {
                     <table>
                         <thead>
                         <tr>
-                            <th><?= t('employee') ?></th>
                             <th><?= t('type') ?></th>
                             <th><?= t('time') ?></th>
                             <th><?= t('location') ?></th>
@@ -268,7 +270,6 @@ if ($me !== null) {
                         <tbody>
                         <?php foreach ($todayRecords as $record): ?>
                             <tr>
-                                <td><?= e($record['full_name']) ?></td>
                                 <td><span class="badge badge-<?= e($record['record_type']) ?>"><?= strtoupper(e($record['record_type'])) ?></span></td>
                                 <td><?= e($record['record_time']) ?></td>
                                 <td>

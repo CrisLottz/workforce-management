@@ -291,6 +291,16 @@ try {
         ], $photo)->expectStatus(200)->expectText('Clock-in recorded successfully.');
     });
 
+    step('each employee sees only their own punches', function () use ($base, $employee) {
+        $employee->get('/empleado.php')->expectText('My Records Today')->expectText('class="photo-thumb"');
+        $jane = new Client($base);
+        $jane->get('/empleado.php');
+        $jane->post('/empleado.php', ['action' => 'login', 'email' => 'jane@example.com', 'password' => 'password123'])
+            ->expectRedirect('empleado.php');
+        $jane->get('/empleado.php')->expectText('Jane Doe')->expectNoText('John Doe')->expectNoText('class="photo-thumb"')
+            ->expectNoText('maps.google.com')->expectText('No records for today.');
+    });
+
     step('the scheduler signs in and saves a shift', function () use ($scheduler) {
         $scheduler->get('/scheduler/login.php')->expectStatus(200);
         $scheduler->post('/scheduler/login.php', ['email' => 'scheduler@example.com', 'password' => 'password123'])
