@@ -22,11 +22,11 @@ function setConfig(string $app, string $name, string $value): void
     file_put_contents($file, $changed);
 }
 
-$settings = function (string $app): void {
-    setConfig($app, 'REQUIRE_LOCATION', 'true');
-};
+$root = dirname(__DIR__);
+$failed = 0;
 
-exit(runAgainstApp(dirname(__DIR__), $settings, function (string $base, string $app): void {
+echo "== REQUIRE_LOCATION = true\n";
+$failed |= runAgainstApp($root, fn (string $app) => setConfig($app, 'REQUIRE_LOCATION', 'true'), function (string $base, string $app): void {
     $photo = photoUpload();
     $worker = new Client($base);
 
@@ -53,4 +53,35 @@ exit(runAgainstApp(dirname(__DIR__), $settings, function (string $base, string $
             ->expectRedirect('empleado.php');
         $worker->get('/empleado.php')->expectText('Clock-in recorded successfully.')->expectText('± 8 m');
     });
-}));
+});
+
+// A database that can't be opened: the path is a folder. The error must not reach the page (issue #24).
+$brokenDatabase = function (string $app): void {
+    mkdir("$app/data/attendance.sqlite", 0775, true);
+};
+$leaks = ['SQLSTATE', 'PDOException', 'attendance.sqlite', 'includes', 'db.php', 'wfm-test']; // the link back is the page's own URL
+
+echo "\n== APP_DEBUG = false (the default), with a database that can't be opened\n";
+$failed |= runAgainstApp($root, $brokenDatabase, function (string $base) use ($leaks): void {
+    step('an unexpected error shows a generic message, without SQL or paths', function () use ($base, $leaks) {
+        $page = (new Client($base))->get('/admin/login.php')->expectStatus(500)->expectText('Something went wrong')
+            ->expectText('Try again');
+        foreach ($leaks as $leak) {
+            $page->expectNoText($leak);
+        }
+        $page->header('content-security-policy') !== '' || throw new Failure('the error page lost the security headers');
+    });
+}, '/Unexpected PDOException: .*unable to open database/');
+
+echo "\n== APP_DEBUG = true, with the same database\n";
+$failed |= runAgainstApp($root, function (string $app) use ($brokenDatabase): void {
+    $brokenDatabase($app);
+    setConfig($app, 'APP_DEBUG', 'true');
+}, function (string $base): void {
+    step('APP_DEBUG shows the details on the page', function () use ($base) {
+        (new Client($base))->get('/admin/login.php')->expectStatus(500)->expectText('Something went wrong')
+            ->expectText('PDOException')->expectText('unable to open database');
+    });
+}, '/Unexpected PDOException/');
+
+exit($failed);

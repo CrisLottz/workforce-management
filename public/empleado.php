@@ -49,16 +49,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $location = cleanLocation((string) ($_POST['latitude'] ?? ''), (string) ($_POST['longitude'] ?? ''), (string) ($_POST['accuracy'] ?? ''));
 
             if (!in_array($recordType, ['entrada', 'salida'], true)) {
-                throw new RuntimeException(t('invalid_record_type'));
+                throw new UserFacingException(t('invalid_record_type'));
             }
             if (REQUIRE_LOCATION && $location === null) {
-                throw new RuntimeException(t('location_required'));
+                throw new UserFacingException(t('location_required'));
             }
 
             db()->exec('BEGIN IMMEDIATE');
             $locked = true;
             if ($recordType !== expectedPunch(lastPunch((int) $me['id']))) {
-                throw new RuntimeException(t($recordType === 'entrada' ? 'already_clocked_in' : 'not_clocked_in'));
+                throw new UserFacingException(t($recordType === 'entrada' ? 'already_clocked_in' : 'not_clocked_in'));
             }
 
             $photoPath = saveUploadedPhoto($_FILES['photo'] ?? []);
@@ -96,7 +96,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($photoPath !== null && is_file(BASE_PATH . '/' . $photoPath)) {
                 @unlink(BASE_PATH . '/' . $photoPath); // saved, but the punch wasn't
             }
-            $message = $e->getMessage();
+            if ($e instanceof UserFacingException) {
+                $message = $e->getMessage();
+            } else {
+                logUnexpectedError($e); // details for the administrator, not for the employee
+                $message = t('something_went_wrong');
+            }
             $messageType = 'error';
         }
     }
