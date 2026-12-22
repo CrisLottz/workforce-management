@@ -84,6 +84,8 @@ if ($submitted !== null) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= t('scheduler_panel') ?></title>
     <link rel="stylesheet" href="../assets/style.css">
+    <script src="../assets/app.js" defer></script>
+    <script src="../assets/scheduler.js" defer></script>
     <style>
         .schedule-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 20px; }
         .day-card { border: 1px solid #ddd; padding: 10px; border-radius: 8px; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.05);}
@@ -112,7 +114,7 @@ if ($submitted !== null) {
         <form method="get" class="filters" style="display: flex; gap: 15px; align-items: flex-end;">
             <div style="flex: 1;">
                 <label><?= t('employee') ?></label>
-                <select name="employee_id" onchange="this.form.submit()">
+                <select name="employee_id" data-autosubmit>
                     <?php foreach ($employees as $emp): ?>
                         <option value="<?= (int) $emp['id'] ?>" <?= $selectedEmp === (int) $emp['id'] ? 'selected' : '' ?>><?= e($emp['label']) ?></option>
                     <?php endforeach; ?>
@@ -120,7 +122,7 @@ if ($submitted !== null) {
             </div>
             <div style="flex: 1;">
                 <label><?= t('any_date_in_week') ?></label>
-                <input type="date" name="week_date" value="<?= e($selectedDate) ?>" onchange="this.form.submit()">
+                <input type="date" name="week_date" value="<?= e($selectedDate) ?>" data-autosubmit>
             </div>
         </form>
     </div>
@@ -166,24 +168,5 @@ if ($submitted !== null) {
         </form>
     </div>
 </div>
-<script>
-    // UX: Si marcan "Día OFF", deshabilitar y limpiar las horas de esa tarjeta
-    document.querySelectorAll('.off-toggle').forEach(checkbox => {
-        checkbox.addEventListener('change', function() {
-            let card = this.closest('.day-card');
-            let inputs = card.querySelectorAll('input[type="time"]');
-            inputs.forEach(input => {
-                input.disabled = this.checked;
-                if (this.checked) input.value = '';
-            });
-            card.style.opacity = this.checked ? '0.6' : '1';
-        });
-        
-        // Estado inicial
-        if(checkbox.checked) {
-            checkbox.closest('.day-card').style.opacity = '0.6';
-        }
-    });
-</script>
 </body>
 </html>
