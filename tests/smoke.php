@@ -251,7 +251,7 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
             recorded_at, timezone, photo_path, created_at) VALUES (?, 'John Doe', ?, ?, ?, ?, 'America/Denver', 'uploads/none.png', ?)");
         foreach ([['entrada', '2026-03-02 08:06:00'], ['salida', '2026-03-02 12:31:00'], ['entrada', '2026-03-02 13:15:00'],
                   ['salida', '2026-03-02 17:02:00'], ['entrada', '2026-03-03 22:00:00'], ['salida', '2026-03-04 06:00:00'],
-                  ['entrada', '2026-03-05 09:00:00']] as [$type, $at]) {
+                  ['entrada', '2026-03-05 09:00:00'], ['entrada', '2026-03-06 10:00:00'], ['salida', '2026-03-06 10:00:00']] as [$type, $at]) {
             $insert->execute([$john, $type, substr($at, 0, 10), substr($at, 11), $at, $at]);
         }
         $admin->get("/admin/dashboard.php?date=2026-03-02&employee=$john")->expectText('08:06:00')->expectText('17:02:00')
@@ -261,6 +261,9 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         $admin->get("/admin/dashboard.php?date=2026-03-04&employee=$john")->expectNoText('without a clock-in');
         $admin->get("/admin/dashboard.php?date=2026-03-05&employee=$john")->expectText('Open since 09:00:00')
             ->expectText('1 record<')->expectNoText('1 records');
+        // In and out within the same second is a finished shift of 0 minutes (issue #53).
+        $admin->get("/admin/dashboard.php?date=2026-03-06&employee=$john")->expectText('00h 00m')
+            ->expectNoText('Open since')->expectNoText('without a clock-in');
         // Types and counts read in the page's language; the stored value stays entrada / salida (issue #6).
         $admin->get("/admin/dashboard.php?date=2026-03-02&employee=$john")->expectText('4 records')
             ->expectText('badge-entrada">Clock In<')->expectText('badge-salida">Clock Out<')->expectNoText('>ENTRADA<');
