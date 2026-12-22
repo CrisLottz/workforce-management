@@ -45,12 +45,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $fullName = $me['full_name'];
             $recordType = $_POST['record_type'] ?? '';
-            $latitude = trim($_POST['latitude'] ?? '');
-            $longitude = trim($_POST['longitude'] ?? '');
-            $accuracy = trim($_POST['accuracy'] ?? '');
+            // Numbers in range, or no location at all (issue #17).
+            $location = cleanLocation((string) ($_POST['latitude'] ?? ''), (string) ($_POST['longitude'] ?? ''), (string) ($_POST['accuracy'] ?? ''));
 
             if (!in_array($recordType, ['entrada', 'salida'], true)) {
                 throw new RuntimeException(t('invalid_record_type'));
+            }
+            if (REQUIRE_LOCATION && $location === null) {
+                throw new RuntimeException(t('location_required'));
             }
 
             db()->exec('BEGIN IMMEDIATE');
@@ -75,9 +77,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $now->format('H:i:s'),
                 $now->format('Y-m-d H:i:s'),
                 APP_TIMEZONE,
-                $latitude !== '' ? $latitude : null,
-                $longitude !== '' ? $longitude : null,
-                $accuracy !== '' ? $accuracy : null,
+                $location['latitude'] ?? null,
+                $location['longitude'] ?? null,
+                $location['accuracy'] ?? null,
                 $photoPath,
                 $now->format('Y-m-d H:i:s')
             ]);
@@ -161,6 +163,7 @@ if ($me !== null) {
     <title><?= e(t('app_name')) ?></title>
     <link rel="stylesheet" href="assets/style.css">
     <script src="assets/app.js" defer></script>
+    <script src="assets/employee.js" defer></script>
 </head>
 <body>
 <header>
@@ -213,7 +216,7 @@ if ($me !== null) {
             </div>
         </div>
 
-        <div class="clock-display">
+        <div class="clock-display" data-timezone="<?= e(APP_TIMEZONE) ?>" data-locale="<?= currentLang() === 'es' ? 'es-ES' : 'en-US' ?>">
             <div class="clock-time" id="clock">--:--:--</div>
             <div class="clock-date" id="date"><?= t('loading_date') ?></div>
         </div>
@@ -254,7 +257,10 @@ if ($me !== null) {
 
         <div class="card">
             <h2 class="card-title"><?= t('record_attendance') ?></h2>
-            <form method="post" enctype="multipart/form-data" data-submit-once>
+            <form method="post" enctype="multipart/form-data" data-submit-once id="punch-form"
+                data-require-location="<?= REQUIRE_LOCATION ? '1' : '0' ?>"
+                data-geo-captured="<?= e(t('geo_captured')) ?>" data-geo-error="<?= e(t('geo_error')) ?>"
+                data-geo-unsupported="<?= e(t('geo_unsupported')) ?>" data-geo-needed="<?= e(t('location_required')) ?>">
                 <?= csrfField() ?>
                 <input type="hidden" name="record_type" value="<?= e($nextPunch) ?>">
                 <div class="form-group">
@@ -274,9 +280,9 @@ if ($me !== null) {
 
                 <div style="margin-top:1rem;">
                     <?php if ($nextPunch === 'entrada'): ?>
-                        <button class="btn btn-success btn-block" type="submit"><?= t('btn_clock_in') ?></button>
+                        <button class="btn btn-success btn-block" type="submit" <?= REQUIRE_LOCATION ? 'disabled' : '' ?>><?= t('btn_clock_in') ?></button>
                     <?php else: ?>
-                        <button class="btn btn-danger btn-block" type="submit"><?= t('btn_clock_out') ?></button>
+                        <button class="btn btn-danger btn-block" type="submit" <?= REQUIRE_LOCATION ? 'disabled' : '' ?>><?= t('btn_clock_out') ?></button>
                     <?php endif; ?>
                 </div>
             </form>
@@ -303,11 +309,7 @@ if ($me !== null) {
                                 <td><span class="badge badge-<?= e($record['record_type']) ?>"><?= strtoupper(e($record['record_type'])) ?></span></td>
                                 <td><?= e($record['record_time']) ?></td>
                                 <td>
-                                    <?php if ($record['latitude'] && $record['longitude']): ?>
-                                        <a href="https://maps.google.com/?q=<?= e($record['latitude']) ?>,<?= e($record['longitude']) ?>" target="_blank"><?= t('view_map') ?></a>
-                                    <?php else: ?>
-                                        <span class="hint"><?= t('no_location') ?></span>
-                                    <?php endif; ?>
+                                    <?= locationCell($record) ?>
                                 </td>
                                 <td><img src="photo.php?id=<?= (int)$record['id'] ?>" class="photo-thumb" alt="<?= t('photo') ?>"></td>
                             </tr>
@@ -319,40 +321,5 @@ if ($me !== null) {
         </div>
     <?php endif; ?>
 </div>
-<script>
-const locale = <?= json_encode(currentLang() === 'es' ? 'es-ES' : 'en-US') ?>;
-const appFormatterTime = new Intl.DateTimeFormat(locale, {timeZone: '<?= APP_TIMEZONE ?>', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
-const appFormatterDate = new Intl.DateTimeFormat(locale, {timeZone: '<?= APP_TIMEZONE ?>', weekday:'long', year:'numeric', month:'long', day:'numeric'});
-function updateClock(){
-    let clockEl = document.getElementById('clock');
-    let dateEl = document.getElementById('date');
-    if(!clockEl || !dateEl) return;
-    
-    const now = new Date();
-    clockEl.textContent = appFormatterTime.format(now);
-    dateEl.textContent = appFormatterDate.format(now);
-}
-setInterval(updateClock, 1000); updateClock();
-
-if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(function(position){
-        let latEl = document.getElementById('latitude');
-        let lonEl = document.getElementById('longitude');
-        let accEl = document.getElementById('accuracy');
-        let locStatus = document.getElementById('location_status');
-        
-        if(latEl) latEl.value = position.coords.latitude;
-        if(lonEl) lonEl.value = position.coords.longitude;
-        if(accEl) accEl.value = position.coords.accuracy;
-        if(locStatus) locStatus.textContent = <?= json_encode(t('geo_captured')) ?>;
-    }, function(error){
-        let locStatus = document.getElementById('location_status');
-        if(locStatus) locStatus.textContent = <?= json_encode(t('geo_error')) ?> + error.message;
-    });
-} else {
-    let locStatus = document.getElementById('location_status');
-    if(locStatus) locStatus.textContent = <?= json_encode(t('geo_unsupported')) ?>;
-}
-</script>
 </body>
 </html>

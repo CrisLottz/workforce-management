@@ -40,3 +40,6 @@ jobs:
 
       - name: Upgrade test from a database made before the migrations
         run: php tests/upgrade.php
+
+      - name: Settings test with config.php changed from its defaults
+        run: php tests/settings.php

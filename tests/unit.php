@@ -151,6 +151,18 @@ same([null, 'photo_too_large', 'photo_too_large', 'photo_partial', 'photo_requir
     array_map('uploadErrorKey', [UPLOAD_ERR_OK, UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE, UPLOAD_ERR_PARTIAL, UPLOAD_ERR_NO_FILE,
         UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_CANT_WRITE]), 'uploadErrorKey: each PHP upload error');
 
+// cleanLocation(): numbers in range, or no location (issue #17).
+same(['latitude' => '39.7392', 'longitude' => '-104.9903', 'accuracy' => '12'], cleanLocation('39.7392', '-104.9903', '12'), 'cleanLocation: a real location');
+same(['latitude' => '-90', 'longitude' => '180', 'accuracy' => null], cleanLocation('-90', '180', ''), 'cleanLocation: the edges, no accuracy');
+same(null, cleanLocation('95', '10', '5'), 'cleanLocation: a latitude out of range');
+same(null, cleanLocation('10', '-181', '5'), 'cleanLocation: a longitude out of range');
+same(null, cleanLocation('', '', ''), 'cleanLocation: none sent');
+same(null, cleanLocation('1e999', '10', '5'), 'cleanLocation: not a finite number');
+same(null, cleanLocation('39.7,1', '10', '5'), 'cleanLocation: not a number');
+same('12.3', cleanLocation('1', '2', '12.345')['accuracy'], 'cleanLocation: accuracy to a tenth of a meter');
+same(null, cleanLocation('1', '2', '-3')['accuracy'], 'cleanLocation: a negative accuracy is dropped alone');
+same('0.0000001', cleanLocation('0.00000012', '2', '1')['latitude'], 'cleanLocation: plain decimals, never 1.2E-7');
+
 if ($failures > 0) {
     echo "\n$failures unit check(s) failed.\n";
     exit(1);

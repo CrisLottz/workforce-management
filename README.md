@@ -124,6 +124,10 @@ What the code does:
 - **Private files:** the database, the photos and the code sit outside the web root, and each photo is shown only to an administrator or to the employee who took it.
 - **CSV export:** a value that starts like a formula (`=`, `+`, `-`, `@`) gets a leading apostrophe, so a crafted name can't run in Excel or LibreOffice. Numbers such as negative longitudes are kept.
 - **Photo uploads:** checked by their real MIME type (`finfo`, not the browser's claim), limited to 5 MB (or PHP's lower limit), and saved under random names.
+- **Location:** latitude, longitude and accuracy must be numbers in range, or the punch is saved without a location and flagged *No location*; an accuracy worse than `POOR_ACCURACY_METERS` (100 m) is flagged *Approximate*. Set `REQUIRE_LOCATION` to `true` in `includes/config.php` to refuse punches without a location.
+
+> [!WARNING]
+> **Photos and locations are evidence, not proof.** The browser reports the location, and extensions or developer tools can fake it; `capture="environment"` only suggests the camera, so an employee can upload an old picture. Use them to spot problems, not as the only check.
 
 What it doesn't do yet: security headers such as a Content Security Policy. Treat it as an app for a trusted network, or harden it before exposing it to the internet.
 

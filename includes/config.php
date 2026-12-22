@@ -2,6 +2,12 @@
 define('APP_NAME', 'TimeTrack Pro PHP');
 define('APP_TIMEZONE', 'America/Denver'); // Change this to your local timezone
 
+// Location of a punch (issue #17). With false, a punch without the browser's location is saved and
+// flagged "No location"; with true, it is refused, and the button waits for the location.
+define('REQUIRE_LOCATION', false);
+// A location whose accuracy is worse than this many meters is flagged as approximate.
+define('POOR_ACCURACY_METERS', 100);
+
 define('BASE_PATH', dirname(__DIR__));
 define('DATA_PATH', BASE_PATH . '/data');
 define('UPLOAD_PATH', BASE_PATH . '/uploads');
