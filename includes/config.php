@@ -23,6 +23,9 @@ if (!is_dir(UPLOAD_PATH)) {
 
 date_default_timezone_set(APP_TIMEZONE);
 
+require_once __DIR__ . '/security.php';
+sendSecurityHeaders();
+
 // The one place the session starts (issue #18). Its cookie can't be read by scripts (HttpOnly), isn't
 // sent with other sites' form posts (SameSite=Lax) and travels only over HTTPS when the app is served
 // that way. Strict mode makes PHP refuse a session ID it didn't create itself, so nobody can plant one.

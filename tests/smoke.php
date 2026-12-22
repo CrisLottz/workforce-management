@@ -497,6 +497,38 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         $worker->get('/empleado.php')->expectText('± 450 m')->expectText('No location');
     });
 
+    step('every page sends the security headers and runs no inline script', function () use ($base, $admin, $employee, $scheduler) {
+        $pages = [
+            [new Client($base), '/'], [new Client($base), '/empleado.php'], [new Client($base), '/admin/login.php'],
+            [new Client($base), '/scheduler/login.php'], [$employee, '/empleado.php'], [$employee, '/password.php'],
+            [$admin, '/admin/dashboard.php'], [$admin, '/admin/password.php'], [$scheduler, '/scheduler/index.php'],
+            [$scheduler, '/scheduler/password.php'],
+        ];
+        foreach ($pages as [$client, $path]) {
+            $page = $client->get($path)->expectStatus(200);
+            $csp = $page->header('content-security-policy');
+            foreach (["script-src 'self'", "frame-ancestors 'none'", "form-action 'self'", "object-src 'none'"] as $rule) {
+                if (!str_contains($csp, $rule)) {
+                    throw new Failure("$path: the Content-Security-Policy lacks $rule");
+                }
+            }
+            if (str_contains($csp, "script-src 'self' 'unsafe-inline'")) {
+                throw new Failure("$path: the policy allows inline scripts");
+            }
+            foreach (['x-frame-options' => 'DENY', 'x-content-type-options' => 'nosniff', 'referrer-policy' => 'same-origin'] as $name => $value) {
+                if ($page->header($name) !== $value) {
+                    throw new Failure("$path: expected $name: $value, got '{$page->header($name)}'");
+                }
+            }
+            // The policy would block these, so a page that still had one would silently break.
+            if (preg_match('/<script(?![^>]*\bsrc=)[^>]*>/i', $page->body, $inline) || preg_match('/<[^>]+\son[a-z]+\s*=/i', $page->body, $inline)) {
+                throw new Failure("$path: inline script left: $inline[0]");
+            }
+        }
+        $scheduler->get('/scheduler/index.php')->expectText('data-autosubmit')->expectText('assets/scheduler.js');
+        $scheduler->get('/assets/scheduler.js')->expectStatus(200)->expectText('off-toggle');
+    });
+
     step('a reset gives a new temporary password and the old one stops working', function () use ($base, $admin, $scheduler) {
         $page = $admin->get('/admin/dashboard.php');
         if (!preg_match('/value="reset_scheduler_password">\s*<input type="hidden" name="id" value="(\d+)"/', $page->body, $id)) {

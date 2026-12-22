@@ -52,3 +52,12 @@ document.addEventListener('change', function (event) {
         input.reportValidity();
     }
 });
+
+// A field marked data-autosubmit sends its form as soon as it changes, like the scheduler's employee
+// and week pickers. It replaces onchange="this.form.submit()", which the Content Security Policy blocks.
+document.addEventListener('change', function (event) {
+    var field = event.target;
+    if (field.hasAttribute && field.hasAttribute('data-autosubmit') && field.form) {
+        field.form.submit();
+    }
+});
