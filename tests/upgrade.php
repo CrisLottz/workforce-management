@@ -63,6 +63,9 @@ function createLegacyDatabase(string $app, string $today): void
         VALUES ('John Doe', ?, '08:00', '16:00', 0, ?)")->execute([$today, $created]);
     $pdo->prepare("INSERT INTO schedules (employee_name, schedule_date, start_time, end_time, is_off, created_at)
         VALUES ('Sam Lee', ?, '10:00', '18:00', 0, ?)")->execute([$today, $created]);
+    // A day the old save stored blank (no times, not a day off), which showed as "5:00 PM - 5:00 PM".
+    $pdo->prepare("INSERT INTO schedules (employee_name, schedule_date, start_time, end_time, is_off, created_at)
+        VALUES ('Jane Doe', ?, NULL, NULL, 0, ?)")->execute([$today, $created]);
 }
 
 $root = dirname(__DIR__);
@@ -114,14 +117,14 @@ exit(runAgainstApp($root, fn (string $app) => createLegacyDatabase($app, $today)
     step('every migration ran once, and the data is still there', function () use ($app) {
         $pdo = new PDO("sqlite:$app/data/attendance.sqlite");
         $version = (int) $pdo->query('PRAGMA user_version')->fetchColumn();
-        if ($version < 3) {
+        if ($version < 4) {
             throw new Failure("user_version is $version after the upgrade");
         }
         $counts = [];
         foreach (['admin_users', 'employees', 'scheduler_users', 'attendance_records', 'schedules'] as $table) {
             $counts[$table] = (int) $pdo->query("SELECT COUNT(*) FROM $table")->fetchColumn();
         }
-        // Sam Lee's shift is the only row left out: a shift needs one employee, and two have that name.
+        // Left out: Sam Lee's shift (a shift needs one employee, and two have that name) and Jane's blank day.
         if ($counts !== ['admin_users' => 1, 'employees' => 4, 'scheduler_users' => 1, 'attendance_records' => 3, 'schedules' => 1]) {
             throw new Failure('rows changed in the upgrade: ' . json_encode($counts));
         }

@@ -115,6 +115,34 @@ same('entrada', nextPunchType('salida', $now - 60, $now), 'nextPunchType: after 
 same('salida', nextPunchType('entrada', $now - 16 * 3600, $now), 'nextPunchType: a night shift 16 hours long is still open');
 same('entrada', nextPunchType('entrada', $now - 16 * 3600 - 60, $now), 'nextPunchType: a clock-in past the cap was a missed clock-out');
 
+// Times and weeks for the scheduler (issue #19).
+same('09:05', normalizeClockTime('09:05:00'), 'normalizeClockTime: seconds are dropped');
+same(null, normalizeClockTime('25:00'), 'normalizeClockTime: no hour 25');
+same(null, normalizeClockTime('9am'), 'normalizeClockTime: not HH:MM');
+same(['5:05 PM', '12:00 AM', '12:30 PM', '9:00 AM'], array_map('formatClockTime', ['17:05', '00:00', '12:30', '09:00']),
+    'formatClockTime: a 12-hour clock');
+same(true, isOvernightShift('22:00', '06:00'), 'isOvernightShift: an end before the start');
+same(['2026-03-01', '2026-03-07'], (fn ($w) => [$w[0], $w[6]])(weekOf('2026-03-04')), 'weekOf: Sunday to Saturday');
+same('2026-12-27', weekOf('2026-12-27')[0], 'weekOf: a Sunday starts its own week');
+same(null, weekOf('2026-02-30'), 'weekOf: not a real date');
+same(null, weekOf('not-a-date'), 'weekOf: not a date at all');
+
+$week = weekOf('2026-03-04');
+$blank = array_fill(0, 7, '');
+$form = fn (array $starts, array $ends, array $offs = []) => parseWeekSchedule($week, $week, $starts + $blank, $ends + $blank, $offs);
+[$days, $error] = $form([1 => '09:00', 2 => '22:00'], [1 => '17:00', 2 => '06:00'], [3 => '1']);
+same(null, $error, 'parseWeekSchedule: a valid week');
+same([null, ['off' => false, 'start' => '09:00', 'end' => '17:00'], ['off' => false, 'start' => '22:00', 'end' => '06:00'], ['off' => true]],
+    array_slice(array_values($days), 0, 4), 'parseWeekSchedule: blank, a shift, an overnight shift, a day off');
+same(['schedule_needs_both', '2026-03-02'], $form([1 => '09:00'], [])[1], 'parseWeekSchedule: a start with no end');
+same(['schedule_bad_time', '2026-03-02'], $form([1 => '9am'], [1 => '17:00'])[1], 'parseWeekSchedule: not a time');
+same(['schedule_zero_length', '2026-03-02'], $form([1 => '09:00'], [1 => '09:00'])[1], 'parseWeekSchedule: no length');
+same(['schedule_too_long', '2026-03-02'], $form([1 => '20:00'], [1 => '14:00'])[1], 'parseWeekSchedule: 18 hours');
+same(null, $form([1 => '06:00'], [1 => '22:00'])[1], 'parseWeekSchedule: exactly 16 hours');
+same('schedule_wrong_week', parseWeekSchedule($week, weekOf('2026-03-11'), $blank, $blank, [])[1][0], 'parseWeekSchedule: another week');
+same('schedule_wrong_week', parseWeekSchedule($week, array_slice($week, 0, 6), $blank, $blank, [])[1][0], 'parseWeekSchedule: a missing day');
+same([], $form([1 => '09:00', 2 => '09:00'], [1 => '17:00'])[0], 'parseWeekSchedule: one bad day returns no days to save');
+
 if ($failures > 0) {
     echo "\n$failures unit check(s) failed.\n";
     exit(1);

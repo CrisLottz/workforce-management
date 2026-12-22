@@ -305,6 +305,15 @@ $_translations = [
     // ---- Punch order -------------------------------------------------------
     'already_clocked_in'    => 'You\'re already clocked in. Clock out first.',
     'not_clocked_in'        => 'You haven\'t clocked in, so there\'s no shift to clock out of.',
+
+    // ---- Schedule checks ---------------------------------------------------
+    'schedule_wrong_week'   => 'The days sent don\'t match the week shown (%s). Reload the page and try again.',
+    'schedule_needs_both'   => '%s: a working day needs a start and an end time. Leave both blank for no shift, or mark the day off.',
+    'schedule_bad_time'     => '%s: that isn\'t a valid time. Use HH:MM.',
+    'schedule_zero_length'  => '%s: the shift starts and ends at the same time.',
+    'schedule_too_long'     => '%s: the shift is longer than 16 hours. An end before the start means the shift ends the next day.',
+    'schedule_unknown_employee'=> 'That employee doesn\'t exist or no longer has access. Nothing was saved.',
+    'ends_next_day'         => 'Ends the next day',
 ],
 
 // =========================================================================
@@ -529,6 +538,15 @@ $_translations = [
     // ---- Punch order -------------------------------------------------------
     'already_clocked_in'    => 'Ya marcaste tu entrada. Marca primero tu salida.',
     'not_clocked_in'        => 'No has marcado entrada, así que no hay turno del que marcar salida.',
+
+    // ---- Schedule checks ---------------------------------------------------
+    'schedule_wrong_week'   => 'Los días enviados no coinciden con la semana mostrada (%s). Recarga la página e inténtalo de nuevo.',
+    'schedule_needs_both'   => '%s: un día laboral necesita hora de inicio y de fin. Deja las dos en blanco para no asignar turno, o márcalo como día libre.',
+    'schedule_bad_time'     => '%s: esa no es una hora válida. Usa HH:MM.',
+    'schedule_zero_length'  => '%s: el turno empieza y termina a la misma hora.',
+    'schedule_too_long'     => '%s: el turno dura más de 16 horas. Un fin anterior al inicio significa que el turno termina al día siguiente.',
+    'schedule_unknown_employee'=> 'Ese empleado no existe o ya no tiene acceso. No se guardó nada.',
+    'ends_next_day'         => 'Termina al día siguiente',
 ],
 
 ];

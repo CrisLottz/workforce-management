@@ -29,6 +29,32 @@ function optionValue(Response $page, string $label): string
     return html_entity_decode($match[1], ENT_QUOTES);
 }
 
+/**
+ * Saves a week the way the scheduler's form does: every day of the week is sent, with what the page
+ * shows, except the days in $changes (date => ['HH:MM', 'HH:MM'], 'off', or null for a blank day).
+ */
+function saveWeek(Client $scheduler, string $employeeId, string $weekDate, array $changes): Response
+{
+    $page = $scheduler->get('/scheduler/index.php?' . http_build_query(['employee_id' => $employeeId, 'week_date' => $weekDate]));
+    $form = ['action' => 'save_schedule', 'employee_id' => $employeeId, 'week_date' => $weekDate];
+    for ($i = 0; $i < 7; $i++) {
+        if (!preg_match('/name="dates\[' . $i . '\]" value="([0-9-]+)"/', $page->body, $date)) {
+            throw new Failure("the scheduler grid has no day $i");
+        }
+        preg_match('/name="starts\[' . $i . '\]" value="([^"]*)"/', $page->body, $start);
+        preg_match('/name="ends\[' . $i . '\]" value="([^"]*)"/', $page->body, $end);
+        $day = array_key_exists($date[1], $changes) ? $changes[$date[1]]
+            : (preg_match('/name="offs\[' . $i . '\]" value="1" checked/', $page->body) ? 'off' : [$start[1] ?? '', $end[1] ?? '']);
+        $form["dates[$i]"] = $date[1];
+        $form["starts[$i]"] = is_array($day) ? $day[0] : '';
+        $form["ends[$i]"] = is_array($day) ? $day[1] : '';
+        if ($day === 'off') {
+            $form["offs[$i]"] = '1';
+        }
+    }
+    return $scheduler->post('/scheduler/index.php', $form);
+}
+
 /** Signs an employee in and checks the panel opens (after the password page, when one is due). */
 function employeeSignIn(Client $client, string $email, string $password): Response
 {
@@ -132,18 +158,50 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         if (!$sunday) {
             throw new Failure('the scheduler grid has no dates');
         }
-        $scheduler->post('/scheduler/index.php', [
-            'action' => 'save_schedule', 'employee_id' => optionValue($page, 'John Doe'),
-            'dates[0]' => $sunday[1], 'starts[0]' => '09:00', 'ends[0]' => '17:00',
-        ])->expectStatus(200)->expectText('updated successfully');
+        saveWeek($scheduler, optionValue($page, 'John Doe'), $sunday[1], [$sunday[1] => ['09:00', '17:00']])
+            ->expectRedirect('index.php');
+        $scheduler->get('/scheduler/index.php')->expectText('updated successfully');
     });
 
     step('the employee sees today\'s shift', function () use ($scheduler, $employee, $today) {
-        $scheduler->post('/scheduler/index.php', [
-            'action' => 'save_schedule', 'employee_id' => optionValue($scheduler->get('/scheduler/index.php'), 'John Doe'),
-            'dates[0]' => $today, 'starts[0]' => '09:00', 'ends[0]' => '17:00',
-        ])->expectStatus(200);
+        saveWeek($scheduler, optionValue($scheduler->get('/scheduler/index.php'), 'John Doe'), $today, [$today => ['09:00', '17:00']])
+            ->expectRedirect('index.php');
         $employee->get('/empleado.php')->expectStatus(200)->expectText('9:00 AM - 5:00 PM');
+    });
+
+    step('the scheduler saves a whole week or nothing, and a blank day has no shift', function () use ($scheduler, $employee, $today) {
+        $john = optionValue($scheduler->get('/scheduler/index.php'), 'John Doe');
+        $week = array_map(fn (int $i) => date('Y-m-d', strtotime("$today -" . date('w', strtotime($today)) . " days +$i days")), range(0, 6));
+        $other = $week[0] === $today ? $week[1] : $week[0];
+        // One bad day refuses the week: the good day sent with it isn't saved either.
+        foreach ([[['09:00', ''], 'needs a start and an end'], [['25:00', '17:00'], 'valid time'], [['09:00', '09:00'], 'same time'],
+                  [['20:00', '14:00'], 'longer than 16 hours']] as [$bad, $message]) {
+            saveWeek($scheduler, $john, $today, [$today => $bad, $other => ['07:00', '11:00']])->expectStatus(200)
+                ->expectText($message)->expectText('value="07:00"');
+        }
+        $scheduler->get("/scheduler/index.php?employee_id=$john&week_date=$today")->expectNoText('value="07:00"');
+        $employee->get('/empleado.php')->expectText('9:00 AM - 5:00 PM');
+
+        // Days of another week, an unknown employee, and a week_date that isn't a date.
+        $form = ['action' => 'save_schedule', 'employee_id' => $john, 'week_date' => $today];
+        foreach (range(0, 6) as $i) {
+            $form["dates[$i]"] = date('Y-m-d', strtotime("$week[0] +" . ($i + 7) . ' days'));
+            $form["starts[$i]"] = $form["ends[$i]"] = '';
+        }
+        $scheduler->post('/scheduler/index.php', $form)->expectStatus(200)->expectText('match the week shown');
+        $scheduler->post('/scheduler/index.php', ['employee_id' => '999999'] + $form)->expectStatus(200)->expectText('no longer has access');
+        $scheduler->get('/scheduler/index.php?week_date=not-a-date')->expectStatus(200)->expectText("value=\"$week[0]\"")
+            ->expectNoText('1970-01-0');
+
+        // An overnight shift, then a blank day: no shift, never "5:00 PM - 5:00 PM".
+        saveWeek($scheduler, $john, $today, [$today => ['22:00', '06:00']])->expectRedirect('index.php');
+        $employee->get('/empleado.php')->expectText('10:00 PM - 6:00 AM')->expectText('(+1)');
+        saveWeek($scheduler, $john, $today, [$today => null])->expectRedirect('index.php');
+        $employee->get('/empleado.php')->expectText('You have no schedule assigned for today.')->expectNoText(' PM - ');
+        saveWeek($scheduler, $john, $today, [$today => 'off']);
+        $employee->get('/empleado.php')->expectText('DAY OFF');
+        saveWeek($scheduler, $john, $today, [$today => ['09:00', '17:00']]);
+        $employee->get('/empleado.php')->expectText('9:00 AM - 5:00 PM');
     });
 
     step('two employees with the same name stay apart', function () use ($base, $admin, $scheduler, $photo, $today) {
@@ -179,10 +237,9 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         }
         $admin->get('/admin/dashboard.php')
             ->expectText('<div class="stat-number">2</div><div class="stat-label">Present today');
-        $scheduler->post('/scheduler/index.php', [
-            'action' => 'save_schedule', 'employee_id' => optionValue($schedulerPage, 'John Doe (john.second@example.com)'),
-            'dates[0]' => $today, 'starts[0]' => '13:00', 'ends[0]' => '21:00',
-        ])->expectText('John Doe (john.second@example.com)');
+        saveWeek($scheduler, optionValue($schedulerPage, 'John Doe (john.second@example.com)'), $today, [$today => ['13:00', '21:00']])
+            ->expectRedirect('index.php');
+        $scheduler->get('/scheduler/index.php')->expectText('Weekly schedules for John Doe (john.second@example.com) updated');
         $second->get('/empleado.php')->expectText('1:00 PM - 9:00 PM')->expectNoText('9:00 AM - 5:00 PM');
     });
 

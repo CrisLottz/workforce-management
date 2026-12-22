@@ -141,6 +141,11 @@ function schemaMigrations(): array
             "DROP TABLE schedules",
             "ALTER TABLE schedules_by_id RENAME TO schedules",
         ],
+        // 4 — issue #19: older versions saved a day left blank as a shift with no times, which the
+        // employee saw as "5:00 PM - 5:00 PM". A blank day is no shift.
+        4 => [
+            "DELETE FROM schedules WHERE is_off = 0 AND (COALESCE(start_time, '') = '' OR COALESCE(end_time, '') = '')",
+        ],
     ];
 }
 
