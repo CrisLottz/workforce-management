@@ -1,0 +1,136 @@
+<div align="center">
+
+# Workforce Management
+
+**Marcación con foto y GPS, horarios semanales y reportes de asistencia, en una sola app PHP autoalojada.**
+
+[English](README.md) · Español
+
+[![PHP 8.1+](https://img.shields.io/badge/PHP-8.1+-777BB4?style=for-the-badge&logo=php&logoColor=white)](https://www.php.net/)
+[![SQLite](https://img.shields.io/badge/SQLite-3-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
+![Sin dependencias](https://img.shields.io/badge/dependencias-ninguna-2EA44F?style=for-the-badge)
+![Inglés y español](https://img.shields.io/badge/i18n-EN%20%7C%20ES-0891B2?style=for-the-badge)
+[![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-2EA44F?style=for-the-badge)](LICENSE)
+
+[![Último commit](https://img.shields.io/github/last-commit/CrisLottz/workforce-management?style=flat-square)](https://github.com/CrisLottz/workforce-management/commits/main)
+[![Issues abiertos](https://img.shields.io/github/issues/CrisLottz/workforce-management?style=flat-square)](https://github.com/CrisLottz/workforce-management/issues)
+[![Estrellas](https://img.shields.io/github/stars/CrisLottz/workforce-management?style=flat-square)](https://github.com/CrisLottz/workforce-management/stargazers)
+
+<img src="docs/images/admin-dashboard-es.png" alt="Panel de administración: accesos de empleados, totales del día, filtros y el resumen diario de horas de cada empleado" width="900">
+
+</div>
+
+## Tres roles, una app
+
+<table>
+<tr>
+<td width="34%" valign="top">
+
+**Empleado**: entra desde el celular y marca su entrada o salida con una foto y la ubicación del navegador. Ve su turno de hoy, y un aviso si el turno ya empezó y no ha marcado entrada.
+
+<img src="docs/images/employee-es.png" alt="Panel del empleado en un celular: el reloj, el turno de hoy, el estado actual y el formulario de marcación" width="100%">
+
+</td>
+<td valign="top">
+
+**Planificador**: asigna la semana de cada empleado, de domingo a sábado, con hora de entrada y de salida o día libre.
+
+<img src="docs/images/scheduler-es.png" alt="Panel del planificador: la semana de un empleado con sus horarios y días libres" width="100%">
+
+**Administrador**: crea y quita accesos de empleados, audita cada marcación con su foto y un enlace al mapa, y exporta a CSV los registros filtrados.
+
+<img src="docs/images/admin-records-es.png" alt="Registros detallados: cada marcación con su tipo, fecha, hora, enlace al mapa y foto" width="100%">
+
+</td>
+</tr>
+</table>
+
+Todas las capturas usan personas ficticias y fotos de relleno.
+
+## Funciones
+
+- **Entrada y salida con evidencia.** La foto es obligatoria (JPEG, PNG o WebP, hasta 5 MB). La ubicación la da el navegador, y cada registro guarda la zona horaria en que se tomó.
+- **Turnos semanales.** Una cuadrícula por empleado y semana. Si se vuelve a guardar un día, se actualiza en vez de agregar un segundo turno.
+- **Resumen diario.** Para cada empleado: primera entrada, última salida y tiempo trabajado, con filtros por fecha, empleado y tipo de registro.
+- **Exportación CSV** de los registros que coinciden con los filtros.
+- **Inglés y español.** El idioma sale de `?lang=`, luego de la sesión, luego del `Accept-Language` del navegador y, si no, inglés.
+- **Solo hace falta PHP.** No hay Composer, npm ni paso de build. Un archivo SQLite es toda la base de datos, y las tablas se crean en la primera visita.
+
+## Inicio rápido
+
+```bash
+git clone https://github.com/CrisLottz/workforce-management.git
+cd workforce-management
+php -S localhost:8000
+```
+
+Abre <http://localhost:8000> y elige un rol. Estas cuentas se crean en la primera visita:
+
+| Rol | Usuario | Contraseña |
+|---|---|---|
+| Administrador | `admin` | `Admin123*` |
+| Planificador | `scheduler@example.com` | `password123` |
+| Empleado | `john@example.com` o `jane@example.com` | `password123` |
+
+Cámbialas antes de que otra persona pueda entrar a la app.
+
+> [!IMPORTANT]
+> Configura tu zona horaria en `includes/config.php` (`APP_TIMEZONE`, un nombre IANA como `America/Mexico_City`) **antes de la primera marcación**. Cada registro conserva la zona horaria en que se tomó, así que cambiarla después mezcla zonas.
+
+### En un servidor
+
+- **Requisitos:** PHP 8.1 o superior con las extensiones `pdo_sqlite`, `fileinfo` y `mbstring`, detrás de Apache o Nginx.
+- **Carpetas con escritura:** el servidor web debe poder escribir en `data/` y `uploads/`; la app crea las dos.
+- **HTTPS:** los navegadores solo comparten la ubicación por HTTPS (o en `localhost`), así que una marcación por HTTP simple queda sin coordenadas.
+
+> [!WARNING]
+> `data/attendance.sqlite` (toda la base de datos) y `uploads/` (las fotos) están dentro de la carpeta pública, y nada impide que el servidor web los entregue ([#7](https://github.com/CrisLottz/workforce-management/issues/7)). Mientras se arregla, bloquea las dos carpetas en tu servidor:
+> - **Apache:** un `.htaccess` con `Require all denied` en `data/` y en `uploads/`;
+> - **Nginx:** `location ~ ^/(data|uploads)/ { deny all; }`.
+>
+> Con eso los administradores dejan de ver las miniaturas de las fotos, que se cargan directo de `uploads/`.
+
+## Cómo funciona
+
+| Rol | Página | Inicia sesión contra | Clave de sesión |
+|---|---|---|---|
+| Empleado | `empleado.php` | `employees` | `employee_id` |
+| Planificador | `scheduler/` | `scheduler_users` | `scheduler_email` |
+| Administrador | `admin/` | `admin_users` | `admin_user_id` |
+
+Cada rol tiene su propia clave de sesión, así que un mismo navegador puede tener abierta la sesión de administrador y la de empleado en dos pestañas a la vez.
+
+```
+index.php        selector de rol
+empleado.php     panel del empleado
+scheduler/       horarios semanales
+admin/           panel, exportación CSV
+includes/        configuración, base de datos (esquema y datos iniciales), funciones, traducciones
+assets/          hoja de estilos
+data/, uploads/  base de datos y fotos, creadas al primer uso, fuera de git
+```
+
+**¿Por qué PHP simple y SQLite?** El objetivo es un hosting compartido barato (cPanel, un servidor LAMP básico), donde muchas veces no hay framework, Composer ni servidor de base de datos. El costo es la escala: SQLite sirve para un equipo pequeño, no para cientos de empleados marcando en el mismo minuto ni para varios servidores. Pasar a MySQL o PostgreSQL es cambiar la conexión PDO en `includes/db.php`.
+
+## Seguridad
+
+Lo que hace el código:
+
+- **Contraseñas:** con hash de `password_hash()` (bcrypt).
+- **SQL:** toda consulta que recibe datos del usuario es una sentencia preparada de PDO.
+- **Salida:** escapada con `htmlspecialchars` a través de la función `e()`.
+- **Fotos:** se revisa su tipo MIME real (`finfo`, no lo que dice el navegador), con límite de 5 MB, y se guardan con nombres aleatorios.
+
+Lo que todavía no hace: proteger `data/` y `uploads/` (ver arriba), tokens CSRF, límite de intentos de login, reglas de contraseña y encabezados de seguridad como una Content Security Policy. Úsala en una red de confianza, o refuérzala antes de exponerla a internet.
+
+## Exportación CSV
+
+```
+GET /admin/export.php?date=AAAA-MM-DD&employee=<nombre completo>&type=entrada|salida
+```
+
+Todos los parámetros son opcionales y equivalen a los filtros del panel. Requiere sesión de administrador. Columnas: nombre, tipo, fecha, hora, latitud, longitud, precisión y zona horaria.
+
+## Licencia
+
+[MIT](LICENSE)
