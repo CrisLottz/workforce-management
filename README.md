@@ -38,7 +38,7 @@ English · [Español](README.es.md)
 
 <img src="docs/images/scheduler.png" alt="Scheduler panel: one employee's week with shift times and days off" width="100%">
 
-**Administrator**: creates and removes employee access, audits every punch with its photo and a map link, and exports the filtered records as CSV.
+**Administrator**: creates and removes employee and scheduler accounts, resets their passwords, audits every punch with its photo and a map link, and exports the filtered records as CSV.
 
 <img src="docs/images/admin-records.png" alt="Detailed records: each punch with its type, date, time, map link and photo" width="100%">
 
@@ -55,7 +55,7 @@ Every screenshot uses fictitious people and placeholder photos.
 - **Daily summary.** For each employee: first clock-in, last clock-out and the time worked, with filters by date, employee and record type.
 - **CSV export** of the records that match the current filters.
 - **English and Spanish.** The language comes from `?lang=`, then the session, then the browser's `Accept-Language`, then English.
-- **Nothing to install but PHP.** There is no Composer, npm or build step. One SQLite file is the whole database, and the tables are created on the first request.
+- **Nothing to install but PHP.** There is no Composer, npm or build step. One SQLite file is the whole database. The tables are created on the first request, and an older database updates itself.
 
 ## Quick start
 
@@ -65,15 +65,7 @@ cd workforce-management
 php -S localhost:8000 -t public
 ```
 
-Open <http://localhost:8000> and choose a role. These accounts are created on the first request:
-
-| Role | Sign in with | Password |
-|---|---|---|
-| Administrator | `admin` | `Admin123*` |
-| Scheduler | `scheduler@example.com` | `password123` |
-| Employee | `john@example.com` or `jane@example.com` | `password123` |
-
-Change them before anyone else can reach the app.
+Open <http://localhost:8000/admin/>. A fresh install has no accounts, so the first visit asks you to create the administrator; do it right after installing, before anyone else can reach the app. From the dashboard, add your employees and scheduler accounts: each one gets a temporary password, shown once for you to hand over, and chooses their own at the first sign-in. Then open <http://localhost:8000> and choose a role.
 
 > [!IMPORTANT]
 > Set your timezone in `includes/config.php` (`APP_TIMEZONE`, an IANA name like `America/Mexico_City`) **before the first clock-in**. Records keep the timezone they were taken in, so changing it later mixes timezones.
@@ -90,7 +82,7 @@ Change them before anyone else can reach the app.
 - **HTTPS:** browsers share the location only over HTTPS (or on `localhost`), so clock-ins over plain HTTP have no coordinates.
 
 > [!NOTE]
-> **Upgrading an install from before `public/`:** move your document root from the project folder to `public/`. `data/` and `uploads/` stay where they are, and nothing in the database changes.
+> **Upgrading an older install:** move your document root from the project folder to `public/`; `data/` and `uploads/` stay where they are. The database updates itself on the first request, keeping every record. Accounts still on a password the old README published (`Admin123*`, `password123`) must choose a new one at their next sign-in.
 
 ## How it works
 
@@ -108,9 +100,10 @@ public/          the web root, the only folder the web server serves
   empleado.php   employee panel
   photo.php      a punch photo, for an administrator or the employee who took it
   scheduler/     weekly schedules
-  admin/         dashboard, CSV export
+  admin/         first-run setup, dashboard and accounts, CSV export
+  password.php   choose a new password (each role's folder has its own)
   assets/        stylesheet and script
-includes/        config, database (schema and seed data), helpers, translations
+includes/        config, database (schema and its migrations), helpers, translations
 data/, uploads/  database and photos, created on first use, outside the web root, not in git
 tests/           smoke test and unit checks
 ```
@@ -121,7 +114,7 @@ tests/           smoke test and unit checks
 
 What the code does:
 
-- **Passwords:** hashed with `password_hash()` (bcrypt).
+- **Passwords:** hashed with `password_hash()` (bcrypt), at least 8 characters, and never one of the old published defaults. No account is seeded: the setup page creates the first administrator and then closes. The administrator never types anyone's password: new and reset accounts get a temporary one, shown once, that must be replaced at the first sign-in. Emails are compared without regard to case.
 - **SQL:** every query that takes user input is a PDO prepared statement.
 - **Output:** escaped with `htmlspecialchars` through the `e()` helper.
 - **Sessions:** the cookie is `HttpOnly` and `SameSite=Lax`, and `Secure` over HTTPS. PHP refuses session IDs it didn't create, and signing in issues a new one. Signing out ends only that role.
@@ -130,7 +123,7 @@ What the code does:
 - **CSV export:** a value that starts like a formula (`=`, `+`, `-`, `@`) gets a leading apostrophe, so a crafted name can't run in Excel or LibreOffice. Numbers such as negative longitudes are kept.
 - **Photo uploads:** checked by their real MIME type (`finfo`, not the browser's claim), limited to 5 MB, and saved under random names.
 
-What it doesn't do yet: login rate limiting, password rules and security headers such as a Content Security Policy. Treat it as an app for a trusted network, or harden it before exposing it to the internet.
+What it doesn't do yet: login rate limiting and security headers such as a Content Security Policy. Treat it as an app for a trusted network, or harden it before exposing it to the internet.
 
 ## CSV export
 
@@ -145,9 +138,10 @@ All parameters are optional and match the dashboard's filters. It needs an admin
 ```bash
 php tests/unit.php    # pure helpers, no server
 php tests/smoke.php   # the whole app on a fresh install
+php tests/upgrade.php # an install made before the schema migrations
 ```
 
-The smoke test copies the app to a temporary folder, so it never reads or changes your own `data/` and `uploads/`. It serves the copy with PHP's built-in server and walks through each role with the seeded accounts. It fails on a broken step or on any PHP warning or notice. GitHub Actions runs both, together with `php -l` on every file, on PHP 8.1 and 8.4 for each pull request.
+The smoke test copies the app to a temporary folder, so it never reads or changes your own `data/` and `uploads/`. It serves the copy with PHP's built-in server and walks through each role with the seeded accounts. It fails on a broken step or on any PHP warning or notice. GitHub Actions runs all three, together with `php -l` on every file, on PHP 8.1 and 8.4 for each pull request.
 
 ## License
 

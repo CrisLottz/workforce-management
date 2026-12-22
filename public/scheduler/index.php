@@ -81,11 +81,13 @@ if ($selectedEmp) {
         <div class="actions">
             <span class="role-badge">Scheduler: <?= e($scheduler['email']) ?></span>
             <?= langSwitcher() ?>
+            <a class="logout-link" href="password.php"><?= t('change_password') ?></a>
             <a class="logout-link" href="logout.php"><?= t('logout') ?></a>
         </div>
     </div>
 </header>
 <div class="container">
+    <?= flashHtml() ?>
     <?php if ($message): ?><div class="alert alert-success"><?= e($message) ?></div><?php endif; ?>
 
     <div class="card" style="border-left: 4px solid var(--primary);">

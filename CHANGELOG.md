@@ -30,6 +30,13 @@ Versions are `MAJOR.MINOR.PATCH`, tagged `vX.Y.Z` on `main`. The first version w
   - `.htaccess` files make Apache refuse everything outside `public/` if the project root is served anyway;
   - the CSV export neutralises values that start like a formula, and `tests/unit.php` checks that;
   - **Upgrading:** point the document root at `public/`. `data/` and `uploads/` stay where they are, and the database doesn't change.
+- **No default passwords, and accounts managed from the app** (issue #10):
+  - a fresh install seeds no account: the first visit to the admin panel creates the administrator, and that setup page closes once one exists;
+  - the administrator adds employees and scheduler accounts and resets their passwords, but never types anyone's password: each new or reset account gets a temporary one, shown once, that must be replaced at the first sign-in;
+  - every role has a *Change password* page; passwords need 8 characters and can't be one of the old published defaults;
+  - accounts still on `Admin123*` or `password123` from older versions must choose a new password at their next sign-in;
+  - emails are stored in lower case and compared without regard to case.
+- **Schema migrations:** `includes/db.php` applies numbered schema changes once each, tracked in SQLite's `user_version`, so old and new databases end up the same. `tests/upgrade.php` checks an install made before them keeps its data.
 
 ## Before this changelog (03/2026 – 06/2026)
 

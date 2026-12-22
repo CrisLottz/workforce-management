@@ -37,3 +37,6 @@ jobs:
 
       - name: Smoke test on a fresh install
         run: php tests/smoke.php
+
+      - name: Upgrade test from a database made before the migrations
+        run: php tests/upgrade.php

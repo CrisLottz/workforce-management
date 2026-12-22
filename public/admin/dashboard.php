@@ -3,37 +3,11 @@ require_once __DIR__ . '/../../includes/functions.php';
 require_once __DIR__ . '/../../includes/lang.php';
 $admin = requireAdmin();
 
-$messageEmp = null;
+$messageEmp = null;          // shown in the Employee Management card
 $messageEmpType = 'success';
-
-// --- LÓGICA: AGREGAR NUEVO EMPLEADO ---
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'add_employee') {
-    try {
-        $name = trim($_POST['emp_name'] ?? '');
-        $email = trim($_POST['emp_email'] ?? '');
-        $password = $_POST['emp_password'] ?? '';
-
-        if ($name === '' || $email === '' || $password === '') {
-            throw new RuntimeException(t('all_fields_required'));
-        }
-
-        // Verificar si el correo ya existe
-        $stmtCheck = db()->prepare("SELECT COUNT(*) FROM employees WHERE email = ?");
-        $stmtCheck->execute([$email]);
-        if ($stmtCheck->fetchColumn() > 0) {
-            throw new RuntimeException(t('email_already_exists'));
-        }
-
-        $hashed = password_hash($password, PASSWORD_DEFAULT);
-        $stmt = db()->prepare("INSERT INTO employees (full_name, email, password_hash, created_at) VALUES (?, ?, ?, ?)");
-        $stmt->execute([$name, $email, $hashed, date('Y-m-d H:i:s')]);
-
-        $messageEmp = sprintf(t('employee_created'), $name);
-    } catch (Throwable $e) {
-        $messageEmp = $e->getMessage();
-        $messageEmpType = 'error';
-    }
-}
+$messageSched = null;        // shown in the Scheduler Accounts card
+$messageSchedType = 'success';
+$temporary = null;           // a new temporary password, shown once on this page and never stored as text
 
 // Back to the dashboard after a delete, keeping the filters the admin was looking at.
 function redirectToDashboard(array $flag): never
@@ -46,6 +20,85 @@ function redirectToDashboard(array $flag): never
 // Deletes are POST forms with the CSRF token (checked in functions.php), never GET links:
 // a link can be triggered by any page the admin visits, by an <img> tag or by a link prefetcher.
 $postAction = $_SERVER['REQUEST_METHOD'] === 'POST' ? ($_POST['action'] ?? '') : '';
+
+// Accounts (issue #10). The administrator never types or sees anyone's own password: a new or reset
+// account gets a temporary one, shown once here, and its owner chooses their own at the next sign-in.
+function newAccountEmail(string $table, string $email): string
+{
+    $email = normalizeEmail($email);
+    if ($email === '') {
+        throw new RuntimeException(t('all_fields_required'));
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        throw new RuntimeException(t('email_invalid'));
+    }
+    $check = db()->prepare("SELECT COUNT(*) FROM $table WHERE email = ? COLLATE NOCASE");
+    $check->execute([$email]);
+    if ($check->fetchColumn() > 0) {
+        throw new RuntimeException(t('email_already_exists'));
+    }
+    return $email;
+}
+
+// --- LÓGICA: AGREGAR NUEVO EMPLEADO ---
+if ($postAction === 'add_employee') {
+    try {
+        $name = trim($_POST['emp_name'] ?? '');
+        if ($name === '') {
+            throw new RuntimeException(t('all_fields_required'));
+        }
+        $email = newAccountEmail('employees', $_POST['emp_email'] ?? '');
+        $password = temporaryPassword();
+        db()->prepare("INSERT INTO employees (full_name, email, password_hash, must_change_password, created_at) VALUES (?, ?, ?, 1, ?)")
+            ->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT), date('Y-m-d H:i:s')]);
+        $messageEmp = sprintf(t('employee_created'), $name);
+        $temporary = ['for' => $email, 'password' => $password];
+    } catch (RuntimeException $e) {
+        $messageEmp = $e->getMessage();
+        $messageEmpType = 'error';
+    }
+}
+
+if ($postAction === 'reset_employee_password') {
+    $stmt = db()->prepare("SELECT id, full_name, email FROM employees WHERE id = ?");
+    $stmt->execute([(int) ($_POST['id'] ?? 0)]);
+    if ($emp = $stmt->fetch()) {
+        $password = temporaryPassword();
+        setAccountPassword('employee', (int) $emp['id'], $password, true);
+        $messageEmp = sprintf(t('password_reset_done'), $emp['full_name']);
+        $temporary = ['for' => $emp['email'], 'password' => $password];
+    }
+}
+
+if ($postAction === 'add_scheduler') {
+    try {
+        $email = newAccountEmail('scheduler_users', $_POST['sched_email'] ?? '');
+        $password = temporaryPassword();
+        db()->prepare("INSERT INTO scheduler_users (email, password_hash, must_change_password, created_at) VALUES (?, ?, 1, ?)")
+            ->execute([$email, password_hash($password, PASSWORD_DEFAULT), date('Y-m-d H:i:s')]);
+        $messageSched = sprintf(t('scheduler_created'), $email);
+        $temporary = ['for' => $email, 'password' => $password];
+    } catch (RuntimeException $e) {
+        $messageSched = $e->getMessage();
+        $messageSchedType = 'error';
+    }
+}
+
+if ($postAction === 'reset_scheduler_password') {
+    $stmt = db()->prepare("SELECT id, email FROM scheduler_users WHERE id = ?");
+    $stmt->execute([(int) ($_POST['id'] ?? 0)]);
+    if ($sched = $stmt->fetch()) {
+        $password = temporaryPassword();
+        setAccountPassword('scheduler', (int) $sched['id'], $password, true);
+        $messageSched = sprintf(t('password_reset_done'), $sched['email']);
+        $temporary = ['for' => $sched['email'], 'password' => $password];
+    }
+}
+
+if ($postAction === 'delete_scheduler') {
+    db()->prepare("DELETE FROM scheduler_users WHERE id = ?")->execute([(int) ($_POST['id'] ?? 0)]);
+    redirectToDashboard(['deleted_scheduler' => 1]);
+}
 
 // --- LÓGICA: ELIMINAR EMPLEADO ---
 if ($postAction === 'delete_employee') {
@@ -81,6 +134,7 @@ $summary = getSummaryByEmployee($records);
 
 // Extraer lista de empleados con acceso al sistema
 $dbEmployees = db()->query("SELECT id, full_name, email FROM employees ORDER BY full_name ASC")->fetchAll();
+$dbSchedulers = db()->query("SELECT id, email FROM scheduler_users ORDER BY email ASC")->fetchAll();
 
 // Estadísticas
 $totalEmployees = count(array_unique(array_column($records, 'full_name')));
@@ -117,11 +171,23 @@ $avgHours = $durationCount ? round(($totalMinutes / 60) / $durationCount, 1) . '
         <div class="actions">
             <span class="role-badge"><?= t('user_label') ?> <?= e($admin['username']) ?></span>
             <?= langSwitcher() ?>
+            <a class="logout-link" href="password.php"><?= t('change_password') ?></a>
             <a class="logout-link" href="logout.php"><?= t('logout') ?></a>
         </div>
     </div>
 </header>
 <div class="container">
+    <?= flashHtml() ?>
+    <?php if ($temporary): ?>
+        <div class="alert alert-warning temp-password">
+            <?= e(sprintf(t('temporary_password_for'), $temporary['for'])) ?>
+            <code><?= e($temporary['password']) ?></code>
+            <div class="small"><?= t('temporary_password_hint') ?></div>
+        </div>
+    <?php endif; ?>
+    <?php if (!empty($_GET['deleted_scheduler'])): ?>
+        <div class="alert alert-success"><?= t('scheduler_deleted') ?></div>
+    <?php endif; ?>
     <?php if (!empty($_GET['deleted'])): ?>
         <div class="alert alert-success"><?= t('record_deleted') ?></div>
     <?php endif; ?>
@@ -157,10 +223,7 @@ $avgHours = $durationCount ? round(($totalMinutes / 60) / $durationCount, 1) . '
                         <label><?= t('email_user') ?></label>
                         <input type="email" name="emp_email" required placeholder="user@example.com">
                     </div>
-                    <div class="form-group">
-                        <label><?= t('secure_password') ?></label>
-                        <input type="text" name="emp_password" required placeholder="<?= t('secure_password') ?>">
-                    </div>
+                    <p class="hint" style="margin-bottom:1rem;"><?= t('temporary_password_note') ?></p>
                     <button class="btn btn-success btn-block" type="submit"><?= t('create_access') ?></button>
                 </form>
             </div>
@@ -183,7 +246,13 @@ $avgHours = $durationCount ? round(($totalMinutes / 60) / $durationCount, 1) . '
                                     <tr>
                                         <td><strong><?= e($emp['full_name']) ?></strong></td>
                                         <td class="small"><?= e($emp['email']) ?></td>
-                                        <td>
+                                        <td class="row-actions">
+                                            <form method="post" class="inline-form">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="action" value="reset_employee_password">
+                                                <input type="hidden" name="id" value="<?= (int)$emp['id'] ?>">
+                                                <button class="btn btn-secondary small" type="submit" data-confirm="<?= e(sprintf(t('confirm_reset_password'), $emp['full_name'])) ?>"><?= t('reset_password') ?></button>
+                                            </form>
                                             <form method="post" class="inline-form">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="delete_employee">
@@ -194,6 +263,64 @@ $avgHours = $durationCount ? round(($totalMinutes / 60) / $durationCount, 1) . '
                                     </tr>
                                 <?php endforeach; ?>
                             <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" style="border-left: 4px solid var(--success);">
+        <h2 class="card-title"><?= t('scheduler_accounts') ?></h2>
+        <?php if ($messageSched): ?>
+            <div class="alert alert-<?= $messageSchedType === 'success' ? 'success' : 'error' ?>"><?= e($messageSched) ?></div>
+        <?php endif; ?>
+        <div class="grid-2">
+            <div>
+                <h3 style="margin-bottom: 1rem; font-size: 1rem;"><?= t('add_scheduler') ?></h3>
+                <form method="post">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="add_scheduler">
+                    <div class="form-group">
+                        <label><?= t('email_user') ?></label>
+                        <input type="email" name="sched_email" required placeholder="scheduler@example.com">
+                    </div>
+                    <p class="hint" style="margin-bottom:1rem;"><?= t('temporary_password_note') ?></p>
+                    <button class="btn btn-success btn-block" type="submit"><?= t('create_access') ?></button>
+                </form>
+            </div>
+            <div>
+                <div class="table-container" style="max-height: 280px; overflow-y: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th><?= t('email_col') ?></th>
+                                <th><?= t('action') ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (!$dbSchedulers): ?>
+                                <tr><td colspan="2" class="text-center"><?= t('no_schedulers') ?></td></tr>
+                            <?php endif; ?>
+                            <?php foreach ($dbSchedulers as $sched): ?>
+                                <tr>
+                                    <td class="small"><?= e($sched['email']) ?></td>
+                                    <td class="row-actions">
+                                        <form method="post" class="inline-form">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="reset_scheduler_password">
+                                            <input type="hidden" name="id" value="<?= (int)$sched['id'] ?>">
+                                            <button class="btn btn-secondary small" type="submit" data-confirm="<?= e(sprintf(t('confirm_reset_password'), $sched['email'])) ?>"><?= t('reset_password') ?></button>
+                                        </form>
+                                        <form method="post" class="inline-form">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="delete_scheduler">
+                                            <input type="hidden" name="id" value="<?= (int)$sched['id'] ?>">
+                                            <button class="btn btn-danger small" type="submit" data-confirm="<?= e(t('confirm_delete_scheduler')) ?>"><?= t('delete_btn') ?></button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>

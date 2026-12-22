@@ -8,14 +8,14 @@ if (currentScheduler() !== null) {
 
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim($_POST['email'] ?? '');
+    $email = normalizeEmail($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
 
-    $stmt = db()->prepare("SELECT * FROM scheduler_users WHERE email = ?");
+    $stmt = db()->prepare("SELECT * FROM scheduler_users WHERE email = ? COLLATE NOCASE LIMIT 1");
     $stmt->execute([$email]);
     $user = $stmt->fetch();
 
-    if ($user && password_verify($password, $user['password_hash'])) {
+    if (passwordMatches('scheduler', $user, $password)) {
         signIn('scheduler', ['scheduler_id' => $user['id']]);
         header('Location: index.php');
         exit;
