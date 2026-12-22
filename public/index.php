@@ -1,4 +1,4 @@
-<?php require_once __DIR__ . '/includes/lang.php'; ?>
+<?php require_once __DIR__ . '/../includes/lang.php'; ?>
 <!DOCTYPE html>
 <html lang="<?= currentLang() ?>">
 <head>

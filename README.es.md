@@ -62,7 +62,7 @@ Todas las capturas usan personas ficticias y fotos de relleno.
 ```bash
 git clone https://github.com/CrisLottz/workforce-management.git
 cd workforce-management
-php -S localhost:8000
+php -S localhost:8000 -t public
 ```
 
 Abre <http://localhost:8000> y elige un rol. Estas cuentas se crean en la primera visita:
@@ -80,35 +80,39 @@ Cámbialas antes de que otra persona pueda entrar a la app.
 
 ### En un servidor
 
+- **Carpeta pública:** apunta el servidor web a `public/`, la única carpeta que debe servir. La base de datos (`data/`), las fotos (`uploads/`) y el código (`includes/`) quedan fuera. Las fotos llegan al navegador por `public/photo.php`, que muestra cada una solo a un administrador o al empleado que la tomó.
+  - **Nginx:** `root /ruta/a/workforce-management/public;`
+  - **Apache:** `DocumentRoot /ruta/a/workforce-management/public`
+  - **Hosting compartido** donde no se puede cambiar la carpeta pública: pon el contenido de `public/` en `public_html/`, e `includes/` junto a `public_html/`, un nivel arriba. Las páginas buscan `includes/` un nivel por encima de ellas.
+  - **Si de todos modos se sirve la raíz del proyecto**, los archivos `.htaccess` hacen que Apache rechace todo lo que está fuera de `public/` (necesita `AllowOverride AuthConfig` o `All`), y la app responde bajo `/public/`.
 - **Requisitos:** PHP 8.1 o superior con las extensiones `pdo_sqlite`, `fileinfo` y `mbstring`, detrás de Apache o Nginx.
 - **Carpetas con escritura:** el servidor web debe poder escribir en `data/` y `uploads/`; la app crea las dos.
 - **HTTPS:** los navegadores solo comparten la ubicación por HTTPS (o en `localhost`), así que una marcación por HTTP simple queda sin coordenadas.
 
-> [!WARNING]
-> `data/attendance.sqlite` (toda la base de datos) y `uploads/` (las fotos) están dentro de la carpeta pública, y nada impide que el servidor web los entregue ([#7](https://github.com/CrisLottz/workforce-management/issues/7)). Mientras se arregla, bloquea las dos carpetas en tu servidor:
-> - **Apache:** un `.htaccess` con `Require all denied` en `data/` y en `uploads/`;
-> - **Nginx:** `location ~ ^/(data|uploads)/ { deny all; }`.
->
-> Con eso los administradores dejan de ver las miniaturas de las fotos, que se cargan directo de `uploads/`.
+> [!NOTE]
+> **Si ya la tenías instalada antes de `public/`:** cambia la carpeta pública del servidor de la carpeta del proyecto a `public/`. `data/` y `uploads/` se quedan donde están, y nada cambia en la base de datos.
 
 ## Cómo funciona
 
 | Rol | Página | Inicia sesión contra | Clave de sesión |
 |---|---|---|---|
 | Empleado | `empleado.php` | `employees` | `employee_id` |
-| Planificador | `scheduler/` | `scheduler_users` | `scheduler_email` |
+| Planificador | `scheduler/` | `scheduler_users` | `scheduler_id` |
 | Administrador | `admin/` | `admin_users` | `admin_user_id` |
 
 Cada rol tiene su propia clave de sesión, así que un mismo navegador puede tener abierta la sesión de administrador y la de empleado en dos pestañas a la vez, y cerrar una deja abierta la otra.
 
 ```
-index.php        selector de rol
-empleado.php     panel del empleado
-scheduler/       horarios semanales
-admin/           panel, exportación CSV
+public/          la carpeta pública, la única que sirve el servidor web
+  index.php      selector de rol
+  empleado.php   panel del empleado
+  photo.php      la foto de una marcación, para un administrador o el empleado que la tomó
+  scheduler/     horarios semanales
+  admin/         panel, exportación CSV
+  assets/        hoja de estilos y script
 includes/        configuración, base de datos (esquema y datos iniciales), funciones, traducciones
-assets/          hoja de estilos
-data/, uploads/  base de datos y fotos, creadas al primer uso, fuera de git
+data/, uploads/  base de datos y fotos, creadas al primer uso, fuera de la carpeta pública y de git
+tests/           prueba de humo y pruebas unitarias
 ```
 
 **¿Por qué PHP simple y SQLite?** El objetivo es un hosting compartido barato (cPanel, un servidor LAMP básico), donde muchas veces no hay framework, Composer ni servidor de base de datos. El costo es la escala: SQLite sirve para un equipo pequeño, no para cientos de empleados marcando en el mismo minuto ni para varios servidores. Pasar a MySQL o PostgreSQL es cambiar la conexión PDO en `includes/db.php`.
@@ -122,9 +126,11 @@ Lo que hace el código:
 - **Salida:** escapada con `htmlspecialchars` a través de la función `e()`.
 - **Sesiones:** la cookie es `HttpOnly` y `SameSite=Lax`, y `Secure` con HTTPS. PHP rechaza los ID de sesión que no creó él, e iniciar sesión emite uno nuevo. Cerrar sesión termina solo ese rol.
 - **Formularios:** cada formulario lleva un token CSRF de la sesión, que el servidor revisa antes de cambiar nada, y los borrados son formularios POST, nunca enlaces.
+- **Archivos privados:** la base de datos, las fotos y el código están fuera de la carpeta pública, y cada foto se muestra solo a un administrador o al empleado que la tomó.
+- **Exportación CSV:** un valor que empieza como fórmula (`=`, `+`, `-`, `@`) lleva un apóstrofo delante, así que un nombre preparado no se ejecuta en Excel ni en LibreOffice. Los números, como las longitudes negativas, se conservan.
 - **Fotos:** se revisa su tipo MIME real (`finfo`, no lo que dice el navegador), con límite de 5 MB, y se guardan con nombres aleatorios.
 
-Lo que todavía no hace: proteger `data/` y `uploads/` (ver arriba), límite de intentos de login, reglas de contraseña y encabezados de seguridad como una Content Security Policy. Úsala en una red de confianza, o refuérzala antes de exponerla a internet.
+Lo que todavía no hace: límite de intentos de login, reglas de contraseña y encabezados de seguridad como una Content Security Policy. Úsala en una red de confianza, o refuérzala antes de exponerla a internet.
 
 ## Exportación CSV
 
@@ -137,10 +143,11 @@ Todos los parámetros son opcionales y equivalen a los filtros del panel. Requie
 ## Pruebas
 
 ```bash
-php tests/smoke.php
+php tests/unit.php    # funciones puras, sin servidor
+php tests/smoke.php   # toda la app en una instalación nueva
 ```
 
-La prueba copia la app a una carpeta temporal, así que nunca lee ni cambia tus propios `data/` y `uploads/`. Sirve la copia con el servidor integrado de PHP y recorre cada rol con las cuentas de ejemplo. Falla si un paso se rompe o si PHP registra cualquier advertencia o aviso. GitHub Actions la ejecuta, junto con `php -l` en cada archivo, en PHP 8.1 y 8.4 en cada pull request.
+La prueba de humo copia la app a una carpeta temporal, así que nunca lee ni cambia tus propios `data/` y `uploads/`. Sirve la copia con el servidor integrado de PHP y recorre cada rol con las cuentas de ejemplo. Falla si un paso se rompe o si PHP registra cualquier advertencia o aviso. GitHub Actions ejecuta las dos, junto con `php -l` en cada archivo, en PHP 8.1 y 8.4 en cada pull request.
 
 ## Licencia
 

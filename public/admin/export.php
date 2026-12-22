@@ -1,6 +1,6 @@
 <?php
-require_once __DIR__ . '/../includes/functions.php';
-require_once __DIR__ . '/../includes/lang.php';
+require_once __DIR__ . '/../../includes/functions.php';
+require_once __DIR__ . '/../../includes/lang.php';
 requireAdmin();
 
 $date = $_GET['date'] ?? '';
@@ -21,7 +21,8 @@ $headerRow = [
     t('csv_accuracy'),
     t('csv_timezone'),
 ];
-echo implode(',', array_map(function($val) { return '"' . str_replace('"', '""', $val) . '"'; }, $headerRow)) . "\n";
+$out = fopen('php://output', 'w');
+fputcsv($out, $headerRow, ',', '"', '');
 foreach ($records as $record) {
     $row = [
         $record['full_name'],
@@ -34,10 +35,6 @@ foreach ($records as $record) {
         $record['timezone'],
     ];
 
-    $escaped = array_map(function ($value) {
-        $value = (string) $value;
-        return '"' . str_replace('"', '""', $value) . '"';
-    }, $row);
-
-    echo implode(',', $escaped) . "\n";
+    fputcsv($out, array_map('csvCell', $row), ',', '"', '');
 }
+fclose($out);

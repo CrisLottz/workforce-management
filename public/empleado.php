@@ -1,6 +1,6 @@
 <?php
-require_once __DIR__ . '/includes/functions.php';
-require_once __DIR__ . '/includes/lang.php';
+require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/lang.php';
 
 $message = null;
 $messageType = 'success';
@@ -279,7 +279,7 @@ if ($me !== null) {
                                         <span class="hint"><?= t('no_location') ?></span>
                                     <?php endif; ?>
                                 </td>
-                                <td><img src="<?= e($record['photo_path']) ?>" class="photo-thumb" alt="<?= t('photo') ?>"></td>
+                                <td><img src="photo.php?id=<?= (int)$record['id'] ?>" class="photo-thumb" alt="<?= t('photo') ?>"></td>
                             </tr>
                         <?php endforeach; ?>
                         </tbody>

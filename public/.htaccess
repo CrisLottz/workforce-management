@@ -1,0 +1,2 @@
+# Allows this folder again when the project's root .htaccess denies the rest (see that file).
+Require all granted

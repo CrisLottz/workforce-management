@@ -1,0 +1,5 @@
+# The web server's document root should be public/ (see the README). If it is this folder instead,
+# Apache refuses everything here, so the database (data/), the photos (uploads/) and the code
+# (includes/) can't be downloaded, and the app answers under /public/ only.
+# This needs "AllowOverride AuthConfig" (or All) for this folder; Nginx ignores it.
+Require all denied

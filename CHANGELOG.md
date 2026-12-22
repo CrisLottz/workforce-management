@@ -24,6 +24,12 @@ Versions are `MAJOR.MINOR.PATCH`, tagged `vX.Y.Z` on `main`. The first version w
   - the session starts in one place, `config.php`.
 - **Deleted accounts lose their open sessions** (issue #13): a session now keeps only the account's id, and every request loads the account from the database. An employee deleted while signed in is signed out at their next request and can't clock in any more; admin and scheduler sessions work the same way. Names shown in the panels come from the database too.
 - **Employees see only their own punches** (issue #14): the employee panel listed every punch of the day, with each coworker's photo and a map link to where they were. It now shows *My Records Today*, the signed-in employee's own punches; everyone's records stay in the admin dashboard.
+- **The web server serves only `public/`** (issue #7):
+  - the pages and assets moved into `public/`; the database (`data/`), the photos (`uploads/`) and the code (`includes/`) stay outside it, so none of them can be downloaded;
+  - photos reach the browser through `public/photo.php`, which shows each one only to an administrator or to the employee who took it;
+  - `.htaccess` files make Apache refuse everything outside `public/` if the project root is served anyway;
+  - the CSV export neutralises values that start like a formula, and `tests/unit.php` checks that;
+  - **Upgrading:** point the document root at `public/`. `data/` and `uploads/` stay where they are, and the database doesn't change.
 
 ## Before this changelog (03/2026 – 06/2026)
 

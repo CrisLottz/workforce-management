@@ -1,6 +1,6 @@
 <?php
-require_once __DIR__ . '/../includes/functions.php';
-require_once __DIR__ . '/../includes/lang.php';
+require_once __DIR__ . '/../../includes/functions.php';
+require_once __DIR__ . '/../../includes/lang.php';
 $admin = requireAdmin();
 
 $messageEmp = null;
@@ -291,7 +291,7 @@ $avgHours = $durationCount ? round(($totalMinutes / 60) / $durationCount, 1) . '
                                     <span class="hint"><?= t('no_location') ?></span>
                                 <?php endif; ?>
                             </td>
-                            <td><a href="../<?= e($record['photo_path']) ?>" target="_blank"><img src="../<?= e($record['photo_path']) ?>" class="photo-thumb" alt="<?= t('photo') ?>"></a></td>
+                            <td><a href="../photo.php?id=<?= (int)$record['id'] ?>" target="_blank"><img src="../photo.php?id=<?= (int)$record['id'] ?>" class="photo-thumb" alt="<?= t('photo') ?>"></a></td>
                             <td>
                                 <form method="post" class="inline-form">
                                     <?= csrfField() ?>

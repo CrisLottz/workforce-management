@@ -3,7 +3,8 @@
  * Smoke test: walks through the main flow of each role on a fresh install.
  *
  * It copies the app to a temporary folder (your own data/ and uploads/ are never read or touched),
- * serves the copy with PHP's built-in server and signs in as each role with the seeded accounts.
+ * serves the copy's public/ folder with PHP's built-in server and signs in as each role with the
+ * seeded accounts.
  * It fails on the first broken step, and when PHP logged any warning, notice or deprecation.
  *
  * Usage: php tests/smoke.php
@@ -239,7 +240,7 @@ copyApp($root, $app);
 $port = freePort();
 $base = "http://127.0.0.1:$port";
 $server = proc_open(
-    [PHP_BINARY, '-S', "127.0.0.1:$port", '-t', $app,
+    [PHP_BINARY, '-S', "127.0.0.1:$port", '-t', "$app/public",
         '-d', 'error_reporting=' . E_ALL, '-d', 'display_errors=0', '-d', 'log_errors=1',
         '-d', "error_log=$errorLog", '-d', "session.save_path=$work/sessions"],
     [0 => ['pipe', 'r'], 1 => ['file', "$work/server.log", 'w'], 2 => ['file', "$work/server.log", 'a']],
@@ -329,6 +330,48 @@ try {
         $admin->post('/admin/login.php', ['username' => 'admin', 'password' => 'Admin123*'])
             ->expectRedirect('dashboard.php');
         $admin->get('/admin/dashboard.php')->expectStatus(200)->expectText('John Doe');
+    });
+
+    step('the database, the photos and the code are not served', function () use ($base, $app) {
+        // PHP's built-in server answers a path outside public/ with public/index.php (Apache and Nginx
+        // answer 404), so the check is that the file's own bytes never come back.
+        $guest = new Client($base);
+        $photo = (string) (glob("$app/uploads/*")[0] ?? '');
+        $private = [
+            '/data/attendance.sqlite' => "$app/data/attendance.sqlite",
+            '/includes/config.php' => "$app/includes/config.php",
+            '/uploads/' . basename($photo) => $photo,
+            '/../data/attendance.sqlite' => "$app/data/attendance.sqlite",
+        ];
+        foreach ($private as $path => $file) {
+            $answer = $guest->get($path);
+            if ($answer->status === 200 && $answer->body === (string) file_get_contents($file)) {
+                throw new Failure("$path served the private file");
+            }
+            if (str_starts_with($answer->body, 'SQLite format 3') || str_contains($answer->body, "define('APP_TIMEZONE'")) {
+                throw new Failure("$path served private content");
+            }
+        }
+    });
+
+    step('a photo is served only to the admin and to the employee who took it', function () use ($base, $admin, $employee) {
+        if (!preg_match('/photo\.php\?id=(\d+)/', $admin->get('/admin/dashboard.php')->body, $id)) {
+            throw new Failure('the dashboard has no photo link');
+        }
+        $url = "/photo.php?id={$id[1]}";
+        foreach ([$admin, $employee] as $viewer) {
+            $image = $viewer->get($url)->expectStatus(200);
+            if ($image->header('content-type') !== 'image/png' || $image->header('x-content-type-options') !== 'nosniff') {
+                throw new Failure("$url: expected a nosniff image/png");
+            }
+        }
+        $jane = new Client($base);
+        $jane->get('/empleado.php');
+        $jane->post('/empleado.php', ['action' => 'login', 'email' => 'jane@example.com', 'password' => 'password123'])
+            ->expectRedirect('empleado.php');
+        $jane->get($url)->expectStatus(404);
+        (new Client($base))->get($url)->expectStatus(404);
+        $admin->get('/photo.php?id=999999')->expectStatus(404);
     });
 
     step('deletes ask for confirmation in every language', function () use ($admin) {
