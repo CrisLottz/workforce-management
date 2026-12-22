@@ -143,6 +143,14 @@ same('schedule_wrong_week', parseWeekSchedule($week, weekOf('2026-03-11'), $blan
 same('schedule_wrong_week', parseWeekSchedule($week, array_slice($week, 0, 6), $blank, $blank, [])[1][0], 'parseWeekSchedule: a missing day');
 same([], $form([1 => '09:00', 2 => '09:00'], [1 => '17:00'])[0], 'parseWeekSchedule: one bad day returns no days to save');
 
+// Upload limits and errors (issue #29).
+same([2097152, 524288, 1073741824, 8388608, PHP_INT_MAX, PHP_INT_MAX], array_map('iniBytes', ['2M', '512k', '1G', '8388608', '0', '-1']),
+    'iniBytes: php.ini sizes');
+same(['5 MB', '1.5 MB', '512 KB', '1 MB'], array_map('formatMegabytes', [5242880, 1572864, 524288, 1048576]), 'formatMegabytes');
+same([null, 'photo_too_large', 'photo_too_large', 'photo_partial', 'photo_required', 'photo_upload_error', 'photo_upload_error'],
+    array_map('uploadErrorKey', [UPLOAD_ERR_OK, UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE, UPLOAD_ERR_PARTIAL, UPLOAD_ERR_NO_FILE,
+        UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_CANT_WRITE]), 'uploadErrorKey: each PHP upload error');
+
 if ($failures > 0) {
     echo "\n$failures unit check(s) failed.\n";
     exit(1);

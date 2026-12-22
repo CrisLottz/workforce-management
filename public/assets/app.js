@@ -35,3 +35,19 @@ window.addEventListener('pageshow', function () {
         });
     });
 });
+
+// A file input with data-max-bytes refuses a larger file before it is sent, with the message in
+// data-too-large, so a phone doesn't upload a photo the server would turn away (issue #29).
+document.addEventListener('change', function (event) {
+    var input = event.target;
+    if (!input.matches || !input.matches('input[type="file"][data-max-bytes]')) {
+        return;
+    }
+    var tooLarge = Array.prototype.some.call(input.files || [], function (file) {
+        return file.size > Number(input.getAttribute('data-max-bytes'));
+    });
+    input.setCustomValidity(tooLarge ? input.getAttribute('data-too-large') : '');
+    if (tooLarge) {
+        input.reportValidity();
+    }
+});

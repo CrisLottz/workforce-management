@@ -62,7 +62,7 @@ Todas las capturas usan personas ficticias y fotos de relleno.
 ```bash
 git clone https://github.com/CrisLottz/workforce-management.git
 cd workforce-management
-php -S localhost:8000 -t public
+php -S localhost:8000 -t public   # agrega -d upload_max_filesize=5M -d post_max_size=6M para fotos de 5 MB
 ```
 
 Abre <http://localhost:8000/admin/>. Una instalación nueva no tiene cuentas, así que la primera visita te pide crear el administrador; hazlo justo después de instalar, antes de que otra persona pueda llegar a la app. Desde el panel, agrega a tus empleados y las cuentas de planificador: cada uno recibe una contraseña temporal, que se muestra una vez para que se la entregues, y elige la suya al iniciar sesión por primera vez. Luego abre <http://localhost:8000> y elige un rol.
@@ -78,6 +78,7 @@ Abre <http://localhost:8000/admin/>. Una instalación nueva no tiene cuentas, as
   - **Hosting compartido** donde no se puede cambiar la carpeta pública: pon el contenido de `public/` en `public_html/`, e `includes/` junto a `public_html/`, un nivel arriba. Las páginas buscan `includes/` un nivel por encima de ellas.
   - **Si de todos modos se sirve la raíz del proyecto**, los archivos `.htaccess` hacen que Apache rechace todo lo que está fuera de `public/` (necesita `AllowOverride AuthConfig` o `All`), y la app responde bajo `/public/`.
 - **Requisitos:** PHP 8.1 o superior con las extensiones `pdo_sqlite`, `fileinfo` y `mbstring`, detrás de Apache o Nginx.
+- **Tamaño de las fotos:** las fotos pueden pesar hasta 5 MB, pero PHP acepta por defecto 2 MB por archivo. Pon `upload_max_filesize = 5M` y `post_max_size = 6M` en `php.ini` (con `mod_php` de Apache, o con `php -S`); los servidores con PHP-FPM los leen de `public/.user.ini`, que ya los trae. El panel muestra el límite vigente, el menor entre el de la app y el de PHP, y explica cuando una foto pesa demasiado.
 - **Carpetas con escritura:** el servidor web debe poder escribir en `data/` y `uploads/`; la app crea las dos.
 - **HTTPS:** los navegadores solo comparten la ubicación por HTTPS (o en `localhost`), así que una marcación por HTTP simple queda sin coordenadas.
 

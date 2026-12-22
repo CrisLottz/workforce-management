@@ -427,6 +427,19 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         $admin->get('/admin/dashboard.php')->expectText('rehire@example.com</td>')->expectNoText('access removed');
     });
 
+    step('a photo PHP refuses is explained, and the limit is the one PHP allows', function () use ($employee) {
+        // The test server runs with upload_max_filesize=1M (tests/lib.php), below the app's 5 MB.
+        $page = $employee->get('/empleado.php')->expectText('up to 1 MB.')->expectText('data-max-bytes="1048576"');
+        preg_match('/name="record_type" value="(\w+)"/', $page->body, $next); // the punch the panel offers
+        $big = ['photo' => ['name' => 'big.png', 'type' => 'image/png',
+            'data' => base64_decode(PNG_1X1) . str_repeat("\0", 1536 * 1024)]];
+        $employee->post('/empleado.php', ['record_type' => $next[1]], $big)->expectStatus(200)
+            ->expectText('The photo is larger than 1 MB')->expectNoText('You must upload a valid photo');
+        $employee->post('/empleado.php', ['record_type' => $next[1]])->expectStatus(200)->expectText('You must upload a valid photo');
+        $text = ['photo' => ['name' => 'note.png', 'type' => 'image/png', 'data' => 'not an image']];
+        $employee->post('/empleado.php', ['record_type' => $next[1]], $text)->expectStatus(200)->expectText('Only JPG, PNG or WEBP images are allowed.');
+    });
+
     step('only the next punch is accepted, once, and a refresh repeats nothing', function () use ($base, $admin, $photo, $app) {
         $admin->get('/admin/dashboard.php');
         $password = temporaryPasswordOn($admin->post('/admin/dashboard.php', [

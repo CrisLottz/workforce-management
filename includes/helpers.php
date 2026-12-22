@@ -224,3 +224,44 @@ function parseWeekSchedule(array $week, array $dates, array $starts, array $ends
     }
     return [$days, null];
 }
+
+/** A php.ini size ('2M', '512K', '1G', '8388608') in bytes; PHP_INT_MAX when it means no limit (0 or -1). */
+function iniBytes(string $value): int
+{
+    $value = trim($value);
+    $number = (int) $value;
+    if ($number <= 0) {
+        return PHP_INT_MAX;
+    }
+    $unit = strtoupper(substr($value, -1));
+    return $number * match ($unit) {
+        'K' => 1024,
+        'M' => 1024 ** 2,
+        'G' => 1024 ** 3,
+        default => 1,
+    };
+}
+
+/** Bytes as the messages show a size limit: 5 MB, 1.5 MB, 512 KB. */
+function formatMegabytes(int $bytes): string
+{
+    if ($bytes < 1024 * 1024) {
+        return max(1, (int) round($bytes / 1024)) . ' KB';
+    }
+    return rtrim(rtrim(number_format($bytes / 1024 / 1024, 1, '.', ''), '0'), '.') . ' MB';
+}
+
+/**
+ * The message (a translation key) for a PHP upload error code (issue #29); null for UPLOAD_ERR_OK.
+ * The keys about size take the limit as their %s.
+ */
+function uploadErrorKey(int $error): ?string
+{
+    return match ($error) {
+        UPLOAD_ERR_OK => null,
+        UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'photo_too_large',
+        UPLOAD_ERR_PARTIAL => 'photo_partial',
+        UPLOAD_ERR_NO_FILE => 'photo_required',
+        default => 'photo_upload_error', // no temporary folder, can't write, an extension stopped it
+    };
+}
