@@ -50,9 +50,10 @@ Todas las capturas usan personas ficticias y fotos de relleno.
 
 ## Funciones
 
-- **Entrada y salida con evidencia.** La foto es obligatoria (JPEG, PNG o WebP, hasta 5 MB). La ubicación la da el navegador, y cada registro guarda la zona horaria en que se tomó. Solo se ofrece y se acepta la marcación que toca (una salida mientras hay un turno abierto, una entrada si no), así que un doble clic, una recarga o una segunda pestaña no pueden registrarla dos veces. Solo se ofrece y se acepta la marcación que toca (una salida mientras hay un turno abierto, una entrada si no), así que un doble clic, una recarga o una segunda pestaña no pueden registrarla dos veces.
+- **Entrada y salida con evidencia.** La foto es obligatoria (JPEG, PNG o WebP, hasta 5 MB). La ubicación la da el navegador, y cada registro guarda la zona horaria en que se tomó. Solo se ofrece y se acepta la marcación que toca (una salida mientras hay un turno abierto, una entrada si no), así que un doble clic, una recarga o una segunda pestaña no pueden registrarla dos veces.
 - **Turnos semanales.** Una cuadrícula por empleado y semana. Un día laboral necesita hora de inicio y de fin; un fin anterior al inicio significa que el turno termina al día siguiente, y ningún turno puede durar más de 16 horas. Un día en blanco no tiene turno. La semana se revisa completa y se guarda completa, o no se guarda, y si se vuelve a guardar un día, se actualiza en vez de agregar un segundo turno.
-- **Resumen diario.** Para cada empleado y día: la primera entrada, la última salida y el tiempo trabajado. Cada entrada se empareja con la salida siguiente y los pares se suman, así que los descansos no cuentan. Un turno pertenece al día en que empezó, así que un turno nocturno lo cierra la salida de la mañana siguiente; una salida más de 16 horas después se toma como una marcación olvidada. Se señalan los turnos abiertos y las salidas sin entrada. El *Promedio de horas* es el promedio de esos totales diarios. Los registros se pueden filtrar por fecha, empleado y tipo de registro.
+- **Resumen diario.** Para cada empleado y día: la primera entrada, la última salida y el tiempo trabajado. Cada entrada se empareja con la salida siguiente y los pares se suman, así que los descansos no cuentan. Un turno pertenece al día en que empezó, así que un turno nocturno lo cierra la salida de la mañana siguiente; una salida más de 16 horas después se toma como una marcación olvidada. Se señalan los turnos abiertos y las salidas sin entrada. El *Promedio de horas* es el promedio de esos totales diarios. Los registros se pueden filtrar por fecha, empleado, tipo de registro y si se hicieron fuera de los lugares permitidos.
+- **Lugares permitidos (opcional).** Agrega en el panel los lugares donde se puede marcar (coordenadas y un radio) y cada marcación nueva se compara con ellos. Una hecha fuera se guarda y se señala con su distancia al lugar más cercano; con `GEOFENCE_REFUSE` se rechaza. El resultado se guarda con la marcación, así que mover o eliminar un lugar después no cambia los registros anteriores.
 - **Exportación CSV** de todos los registros que coinciden con los filtros, escrita fila por fila para que un historial largo no llene la memoria del servidor. En pantalla, los registros se muestran de 50 en 50.
 - **Inglés y español.** El idioma sale de `?lang=`, luego de la sesión, luego del `Accept-Language` del navegador y, si no, inglés.
 - **Solo hace falta PHP.** No hay Composer, npm ni paso de build. Un archivo SQLite es toda la base de datos. Las tablas se crean en la primera visita, y una base anterior se actualiza sola.
@@ -125,6 +126,7 @@ Lo que hace el código:
 - **Exportación CSV:** un valor que empieza como fórmula (`=`, `+`, `-`, `@`) lleva un apóstrofo delante, así que un nombre preparado no se ejecuta en Excel ni en LibreOffice. Los números, como las longitudes negativas, se conservan.
 - **Fotos:** se revisa su tipo MIME real (`finfo`, no lo que dice el navegador), con límite de 5 MB (o el de PHP si es menor), y se guardan con nombres aleatorios.
 - **Ubicación:** latitud, longitud y precisión deben ser números dentro de rango; si no, la marcación se guarda sin ubicación y se señala *Sin ubicación*. Una precisión peor que `POOR_ACCURACY_METERS` (100 m) se señala como *Aproximada*. Pon `REQUIRE_LOCATION` en `true` en `includes/config.php` para rechazar marcaciones sin ubicación.
+- **Lugares permitidos:** la distancia la mide el servidor, no el navegador. La precisión de la ubicación cuenta a favor del empleado, pero solo hasta `POOR_ACCURACY_METERS`, así que una ubicación con kilómetros de error no pasa como si estuviera ahí. Con `GEOFENCE_REFUSE` en `true` en `includes/config.php`, se rechaza una marcación fuera de todos los lugares (también las salidas), y también una sin ubicación; si no, bastaría con bloquearla para evitar la revisión.
 - **Encabezados:** cada respuesta envía una Content Security Policy que solo ejecuta scripts de `assets/` (ni scripts en línea ni atributos `onclick`) y no permite incrustar la app en marcos (`frame-ancestors 'none'`, más `X-Frame-Options: DENY`), junto con `X-Content-Type-Options: nosniff` y `Referrer-Policy: same-origin`. Se definen en `includes/security.php`. Agrega `Strict-Transport-Security` en tu servidor web cuando el sitio se sirva solo por HTTPS.
 - **Errores:** a la página solo llegan los mensajes propios de la app (un campo vacío, una foto rechazada). Cualquier otro error, como una falla de la base de datos o del disco, muestra *Algo salió mal* y se escribe con sus detalles en el log de errores del servidor. Pon `APP_DEBUG` en `true` en `includes/config.php` para ver los detalles en la página mientras desarrollas, nunca en un servidor al que otros puedan llegar.
 
@@ -134,10 +136,10 @@ Lo que hace el código:
 ## Exportación CSV
 
 ```
-GET /admin/export.php?date=AAAA-MM-DD&employee=<id del empleado>&type=entrada|salida
+GET /admin/export.php?date=AAAA-MM-DD&employee=<id del empleado>&type=entrada|salida&area=outside
 ```
 
-Todos los parámetros son opcionales y equivalen a los filtros del panel. `employee` es el id que el filtro de empleado del panel pone en su enlace (`name:<nombre completo>` para marcaciones antiguas que no pertenecen a ninguna cuenta). Requiere sesión de administrador. Columnas: nombre, tipo, fecha, hora, latitud, longitud, precisión y zona horaria. El tipo es `entrada` o `salida` en todos los idiomas, así que se pueden combinar exportaciones hechas en inglés y en español; los mismos valores sirven en el parámetro `type`.
+Todos los parámetros son opcionales y equivalen a los filtros del panel. `employee` es el id que el filtro de empleado del panel pone en su enlace (`name:<nombre completo>` para marcaciones antiguas que no pertenecen a ninguna cuenta). Requiere sesión de administrador. Columnas: nombre, tipo, fecha, hora, latitud, longitud, precisión, zona horaria, lugar, distancia a él en metros y área. El lugar es donde se hizo la marcación, o el más cercano, y el área es `inside` (dentro), `outside` (fuera) o vacía si no se revisó nada. El tipo es `entrada` o `salida` en todos los idiomas, así que se pueden combinar exportaciones hechas en inglés y en español; los mismos valores sirven en el parámetro `type`.
 
 ## Pruebas
 
@@ -145,6 +147,7 @@ Todos los parámetros son opcionales y equivalen a los filtros del panel. `emplo
 php tests/unit.php    # funciones puras, sin servidor
 php tests/smoke.php   # toda la app en una instalación nueva
 php tests/upgrade.php # una instalación hecha antes de las migraciones del esquema
+php tests/settings.php # includes/config.php con valores distintos a los de fábrica
 ```
 
 La prueba de humo copia la app a una carpeta temporal, así que nunca lee ni cambia tus propios `data/` y `uploads/`. Sirve la copia con el servidor integrado de PHP y recorre cada rol con las cuentas de ejemplo. Falla si un paso se rompe o si PHP registra cualquier advertencia o aviso. GitHub Actions ejecuta las tres, junto con `php -l` en cada archivo, en PHP 8.1 y 8.4 en cada pull request.

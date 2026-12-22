@@ -163,6 +163,36 @@ same('12.3', cleanLocation('1', '2', '12.345')['accuracy'], 'cleanLocation: accu
 same(null, cleanLocation('1', '2', '-3')['accuracy'], 'cleanLocation: a negative accuracy is dropped alone');
 same('0.0000001', cleanLocation('0.00000012', '2', '1')['latitude'], 'cleanLocation: plain decimals, never 1.2E-7');
 
+// parseCoordinates(): a place's coordinates as people paste them (issue #42).
+$denver = ['latitude' => '39.7392', 'longitude' => '-104.9903', 'accuracy' => null];
+foreach (['39.7392, -104.9903', '(39.7392, -104.9903)', ' 39.7392 -104.9903 ', '39.7392;-104.9903'] as $pasted) {
+    same($denver, parseCoordinates($pasted), "parseCoordinates: '$pasted'");
+}
+foreach (['', '39.7392', '95, 10', '39,7392, -104,9903', 'https://maps.example.com', '1, 2, 3'] as $wrong) {
+    same(null, parseCoordinates($wrong), "parseCoordinates: refuses '$wrong'");
+}
+
+// distanceMeters(): known distances, on the haversine's sphere.
+same(0.0, distanceMeters(39.7392, -104.9903, 39.7392, -104.9903), 'distanceMeters: the same point');
+same(111195.0, round(distanceMeters(0, 0, 1, 0)), 'distanceMeters: one degree of latitude');
+same(55597.0, round(distanceMeters(60, 0, 60, 1), -0) + 0.0, 'distanceMeters: a degree of longitude shrinks with latitude');
+same(222.0, round(distanceMeters(0, 179.999, 0, -179.999)), 'distanceMeters: across the 180th meridian');
+same(20015087.0, round(distanceMeters(0, 0, 0, 180)), 'distanceMeters: the far side of the Earth');
+
+// checkPlaces(): inside, outside, and how much the accuracy may excuse. 0.001 degrees of latitude is 111 m.
+$office = ['name' => 'Office', 'latitude' => 10.0, 'longitude' => 20.0, 'radius_m' => 150];
+$depot = ['name' => 'Depot', 'latitude' => 10.1, 'longitude' => 20.0, 'radius_m' => 1000];
+$at = fn (string $latitude, ?string $accuracy = null) => ['latitude' => $latitude, 'longitude' => '20', 'accuracy' => $accuracy];
+same(null, checkPlaces($at('10'), [], 100), 'checkPlaces: no places, nothing to check');
+same(['place' => 'Office', 'distance' => 111, 'outside' => false], checkPlaces($at('10.001'), [$office, $depot], 100), 'checkPlaces: inside');
+same(['place' => 'Office', 'distance' => 222, 'outside' => true], checkPlaces($at('10.002', '10'), [$office, $depot], 100), 'checkPlaces: outside, precisely');
+same(false, checkPlaces($at('10.002', '80'), [$office], 100)['outside'], 'checkPlaces: 72 m past the edge, but ± 80 m');
+same(true, checkPlaces($at('10.01', '5000'), [$office], 100)['outside'], 'checkPlaces: ± 5 km does not excuse 1.1 km');
+same(['place' => 'Depot', 'distance' => 890, 'outside' => false], checkPlaces($at('10.108'), [$office, $depot], 100), 'checkPlaces: the place it is in, whatever the order');
+
+// formatDistance()
+same(['0 m', '999 m', '1.0 km', '2.3 km', '9.9 km', '10 km', '48 km'], array_map('formatDistance', [0, 999, 1000, 2345, 9949, 9950, 48210]), 'formatDistance: meters, then kilometers');
+
 if ($failures > 0) {
     echo "\n$failures unit check(s) failed.\n";
     exit(1);
