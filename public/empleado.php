@@ -25,7 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $email = normalizeEmail($_POST['email'] ?? '');
         $password = $_POST['password'] ?? '';
         
-        $stmt = db()->prepare("SELECT * FROM employees WHERE email = ? COLLATE NOCASE LIMIT 1");
+        $stmt = db()->prepare("SELECT * FROM employees WHERE email = ? COLLATE NOCASE AND active = 1 LIMIT 1");
         $stmt->execute([$email]);
         $emp = $stmt->fetch();
 
@@ -53,12 +53,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $photoPath = saveUploadedPhoto($_FILES['photo'] ?? []);
 
             $stmt = db()->prepare("INSERT INTO attendance_records (
-                full_name, record_type, record_date, record_time, recorded_at, timezone,
+                employee_id, full_name, record_type, record_date, record_time, recorded_at, timezone,
                 latitude, longitude, accuracy, photo_path, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
 
             $now = appNow();
             $stmt->execute([
+                $me['id'],
                 $fullName,
                 $recordType,
                 $now->format('Y-m-d'),
@@ -97,13 +98,13 @@ $hasPunchedIn = false;
 
 if ($me !== null) {
     // 0. Only this employee's own punches: coworkers' photos and locations are for administrators (issue #14).
-    $stmtMine = db()->prepare("SELECT * FROM attendance_records WHERE record_date = ? AND full_name = ? ORDER BY recorded_at DESC");
-    $stmtMine->execute([$today, $me['full_name']]);
+    $stmtMine = db()->prepare("SELECT * FROM attendance_records WHERE record_date = ? AND employee_id = ? ORDER BY recorded_at DESC");
+    $stmtMine->execute([$today, $me['id']]);
     $todayRecords = $stmtMine->fetchAll();
 
     // 1. Obtener el estado actual (Entrada/Salida)
-    $stmtUser = db()->prepare("SELECT * FROM attendance_records WHERE record_date = ? AND full_name = ? ORDER BY recorded_at DESC LIMIT 1");
-    $stmtUser->execute([$today, $me['full_name']]);
+    $stmtUser = db()->prepare("SELECT * FROM attendance_records WHERE record_date = ? AND employee_id = ? ORDER BY recorded_at DESC LIMIT 1");
+    $stmtUser->execute([$today, $me['id']]);
     $lastRecord = $stmtUser->fetch();
 
     if ($lastRecord) {
@@ -112,13 +113,13 @@ if ($me !== null) {
     }
 
     // 2. Revisar si ya registró entrada el día de hoy (para la alerta)
-    $stmtPunch = db()->prepare("SELECT COUNT(*) FROM attendance_records WHERE record_date = ? AND full_name = ? AND record_type = 'entrada'");
-    $stmtPunch->execute([$today, $me['full_name']]);
+    $stmtPunch = db()->prepare("SELECT COUNT(*) FROM attendance_records WHERE record_date = ? AND employee_id = ? AND record_type = 'entrada'");
+    $stmtPunch->execute([$today, $me['id']]);
     $hasPunchedIn = $stmtPunch->fetchColumn() > 0;
 
     // 3. Obtener el horario agendado para hoy
-    $stmtSched = db()->prepare("SELECT * FROM schedules WHERE employee_name = ? AND schedule_date = ?");
-    $stmtSched->execute([$me['full_name'], $today]);
+    $stmtSched = db()->prepare("SELECT * FROM schedules WHERE employee_id = ? AND schedule_date = ?");
+    $stmtSched->execute([$me['id'], $today]);
     $scheduleToday = $stmtSched->fetch();
 
     // 4. Calcular "Alerta Roja" si está tarde

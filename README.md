@@ -38,7 +38,7 @@ English · [Español](README.es.md)
 
 <img src="docs/images/scheduler.png" alt="Scheduler panel: one employee's week with shift times and days off" width="100%">
 
-**Administrator**: creates and removes employee and scheduler accounts, resets their passwords, audits every punch with its photo and a map link, and exports the filtered records as CSV.
+**Administrator**: creates employee and scheduler accounts, removes their access (an employee's history stays, and adding the same email again brings it back), resets their passwords, audits every punch with its photo and a map link, and exports the filtered records as CSV.
 
 <img src="docs/images/admin-records.png" alt="Detailed records: each punch with its type, date, time, map link and photo" width="100%">
 
@@ -129,10 +129,10 @@ What it doesn't do yet: security headers such as a Content Security Policy. Trea
 ## CSV export
 
 ```
-GET /admin/export.php?date=YYYY-MM-DD&employee=<full name>&type=entrada|salida
+GET /admin/export.php?date=YYYY-MM-DD&employee=<employee id>&type=entrada|salida
 ```
 
-All parameters are optional and match the dashboard's filters. It needs an administrator session. Columns: name, type, date, time, latitude, longitude, accuracy and timezone.
+All parameters are optional and match the dashboard's filters. `employee` is the id the dashboard's employee filter puts in its link (`name:<full name>` for older punches that belong to no account). It needs an administrator session. Columns: name, type, date, time, latitude, longitude, accuracy and timezone.
 
 ## Tests
 

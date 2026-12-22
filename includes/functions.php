@@ -53,25 +53,26 @@ function signOut(string $role): void
 // deleting an account ends its open sessions at their next request, and a renamed account shows its
 // new name at once.
 // ---------------------------------------------------------------------------
-// $table and $columns come only from the three functions below, never from a request.
-function currentAccount(string $role, string $table, string $columns): ?array
+// $table, $columns and $where come only from the three functions below, never from a request.
+function currentAccount(string $role, string $table, string $columns, string $where = ''): ?array
 {
     $key = ROLE_SESSION_KEYS[$role][0];
     if (empty($_SESSION[$key])) {
         return null;
     }
-    $stmt = db()->prepare("SELECT $columns FROM $table WHERE id = ?");
+    $stmt = db()->prepare("SELECT $columns FROM $table WHERE id = ?$where");
     $stmt->execute([(int) $_SESSION[$key]]);
     $account = $stmt->fetch() ?: null;
     if ($account === null) {
-        signOut($role); // the account was deleted while signed in
+        signOut($role); // the account was deleted, or its access removed, while signed in
     }
     return $account;
 }
 
 function currentEmployee(): ?array
 {
-    return currentAccount('employee', 'employees', 'id, full_name, email, must_change_password');
+    // An employee whose access was removed is kept, for their history, but can't be signed in.
+    return currentAccount('employee', 'employees', 'id, full_name, email, must_change_password', ' AND active = 1');
 }
 
 function currentScheduler(): ?array
@@ -356,34 +357,83 @@ function saveUploadedPhoto(array $file): string
     return 'uploads/' . $filename;
 }
 
-function getEmployees(): array
+/**
+ * Employees for a picker: `value`, `label`, plus id, name, email and whether active (issue #20).
+ *
+ * Without $activeOnly it also lists, for the record filters, employees whose access was removed but
+ * who have punches, and the names of older punches that belong to no account (`name:` values). A label
+ * adds the email when two employees share a name, and notes a removed access.
+ */
+function getEmployees(bool $activeOnly = false): array
 {
-    $stmt = db()->query("SELECT DISTINCT full_name FROM attendance_records ORDER BY full_name ASC");
-    return $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+    $sql = $activeOnly
+        ? "SELECT id, full_name, email, active FROM employees WHERE active = 1"
+        : "SELECT id, full_name, email, active FROM employees e
+           WHERE active = 1 OR EXISTS (SELECT 1 FROM attendance_records r WHERE r.employee_id = e.id)";
+    $employees = db()->query("$sql ORDER BY full_name ASC, email ASC")->fetchAll();
+    $names = array_count_values(array_map('mb_strtolower', array_column($employees, 'full_name')));
+    foreach ($employees as &$employee) {
+        $label = $employee['full_name'];
+        if ($names[mb_strtolower($employee['full_name'])] > 1) {
+            $label .= ' (' . $employee['email'] . ')';
+        }
+        if (!$employee['active']) {
+            $label .= ' — ' . t('access_removed_label');
+        }
+        $employee['value'] = (string) $employee['id'];
+        $employee['label'] = $label;
+    }
+    unset($employee);
+    if (!$activeOnly) {
+        $unlinked = db()->query("SELECT DISTINCT full_name FROM attendance_records WHERE employee_id IS NULL ORDER BY full_name ASC");
+        foreach ($unlinked->fetchAll(PDO::FETCH_COLUMN) as $name) {
+            $employees[] = ['id' => null, 'full_name' => $name, 'email' => '', 'active' => 0,
+                'value' => 'name:' . $name, 'label' => $name . ' — ' . t('unlinked_history_label')];
+        }
+    }
+    return $employees;
 }
 
+/**
+ * Punches matching the dashboard's filters, newest first. The name shown is the employee's current one;
+ * a punch's own copy of the name is used only when it belongs to no account.
+ */
 function getFilteredRecords(?string $date, ?string $employee, ?string $type): array
 {
-    $sql = "SELECT * FROM attendance_records WHERE 1=1";
+    $sql = "SELECT r.id, r.employee_id, COALESCE(e.full_name, r.full_name) AS full_name, r.record_type,
+                r.record_date, r.record_time, r.recorded_at, r.timezone, r.latitude, r.longitude, r.accuracy,
+                r.photo_path
+            FROM attendance_records r LEFT JOIN employees e ON e.id = r.employee_id
+            WHERE 1=1";
     $params = [];
 
     if (!empty($date)) {
-        $sql .= " AND record_date = ?";
+        $sql .= " AND r.record_date = ?";
         $params[] = $date;
     }
-    if (!empty($employee)) {
-        $sql .= " AND full_name = ?";
-        $params[] = $employee;
+    // $employee is a value from getEmployees(): an employee id, or `name:` for punches without an account.
+    if (!empty($employee) && str_starts_with($employee, 'name:')) {
+        $sql .= " AND r.employee_id IS NULL AND r.full_name = ?";
+        $params[] = substr($employee, 5);
+    } elseif (!empty($employee)) {
+        $sql .= " AND r.employee_id = ?";
+        $params[] = (int) $employee;
     }
     if (!empty($type)) {
-        $sql .= " AND record_type = ?";
+        $sql .= " AND r.record_type = ?";
         $params[] = $type;
     }
 
-    $sql .= " ORDER BY recorded_at DESC";
+    $sql .= " ORDER BY r.recorded_at DESC";
     $stmt = db()->prepare($sql);
     $stmt->execute($params);
     return $stmt->fetchAll();
+}
+
+/** Who a punch belongs to: its employee id, or its name for history without one. */
+function recordOwnerKey(array $record): string
+{
+    return $record['employee_id'] !== null ? 'id:' . $record['employee_id'] : 'name:' . $record['full_name'];
 }
 
 function getSummaryByEmployee(array $records): array
@@ -391,10 +441,10 @@ function getSummaryByEmployee(array $records): array
     $summary = [];
 
     foreach ($records as $record) {
-        $name = $record['full_name'];
+        $name = recordOwnerKey($record);
         if (!isset($summary[$name])) {
             $summary[$name] = [
-                'name' => $name,
+                'name' => $record['full_name'],
                 'entrada' => null,
                 'salida' => null,
                 'duration' => '--',
