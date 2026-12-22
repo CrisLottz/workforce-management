@@ -301,6 +301,10 @@ $_translations = [
     'first_clock_in'        => 'First clock-in',
     'last_clock_out'        => 'Last clock-out',
     'time_worked'           => 'Time worked',
+
+    // ---- Punch order -------------------------------------------------------
+    'already_clocked_in'    => 'You\'re already clocked in. Clock out first.',
+    'not_clocked_in'        => 'You haven\'t clocked in, so there\'s no shift to clock out of.',
 ],
 
 // =========================================================================
@@ -521,6 +525,10 @@ $_translations = [
     'first_clock_in'        => 'Primera entrada',
     'last_clock_out'        => 'Última salida',
     'time_worked'           => 'Tiempo trabajado',
+
+    // ---- Punch order -------------------------------------------------------
+    'already_clocked_in'    => 'Ya marcaste tu entrada. Marca primero tu salida.',
+    'not_clocked_in'        => 'No has marcado entrada, así que no hay turno del que marcar salida.',
 ],
 
 ];

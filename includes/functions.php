@@ -320,6 +320,22 @@ function appTime(): string
     return appNow()->format('H:i:s');
 }
 
+/** An employee's latest punch, of any day, or null. */
+function lastPunch(int $employeeId): ?array
+{
+    $stmt = db()->prepare("SELECT * FROM attendance_records WHERE employee_id = ? ORDER BY recorded_at DESC, id DESC LIMIT 1");
+    $stmt->execute([$employeeId]);
+    return $stmt->fetch() ?: null;
+}
+
+/** The punch an employee may record next, 'entrada' or 'salida'; see nextPunchType(). */
+function expectedPunch(?array $lastPunch): string
+{
+    $at = $lastPunch === null ? null
+        : (new DateTimeImmutable($lastPunch['recorded_at'], new DateTimeZone($lastPunch['timezone'])))->getTimestamp();
+    return nextPunchType($lastPunch['record_type'] ?? null, $at, time());
+}
+
 function saveUploadedPhoto(array $file): string
 {
     if (empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {

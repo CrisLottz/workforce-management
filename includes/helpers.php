@@ -133,3 +133,14 @@ function formatMinutes(int $minutes): string
 {
     return sprintf('%02dh %02dm', intdiv($minutes, 60), $minutes % 60);
 }
+
+/**
+ * The punch an employee may record next (issue #16): a clock-out while a clock-in is open, a clock-in
+ * otherwise. A clock-in older than MAX_SHIFT_MINUTES no longer counts as open (its clock-out was
+ * missed, as the daily summary reads it), so the employee can start a new shift.
+ * $lastType and $lastAt describe the employee's latest punch (null if none); times are Unix timestamps.
+ */
+function nextPunchType(?string $lastType, ?int $lastAt, int $now, int $maxShiftMinutes = MAX_SHIFT_MINUTES): string
+{
+    return $lastType === 'entrada' && $lastAt !== null && $now - $lastAt <= $maxShiftMinutes * 60 ? 'salida' : 'entrada';
+}

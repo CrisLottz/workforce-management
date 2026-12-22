@@ -108,7 +108,8 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
     step('the employee clocks in with a photo', function () use ($employee, $photo) {
         $employee->post('/empleado.php', [
             'record_type' => 'entrada', 'latitude' => '39.7392', 'longitude' => '-104.9903', 'accuracy' => '12',
-        ], $photo)->expectStatus(200)->expectText('Clock-in recorded successfully.');
+        ], $photo)->expectRedirect('empleado.php');
+        $employee->get('/empleado.php')->expectText('Clock-in recorded successfully.');
     });
 
     step('each employee sees only their own punches', function () use ($base, $employee, $temporary) {
@@ -164,7 +165,7 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         // Pickers tell them apart by email, and each filter shows only its own punches.
         $schedulerPage = $scheduler->get('/scheduler/index.php')->expectText('John Doe (john@example.com)')
             ->expectText('John Doe (john.second@example.com)');
-        $second->post('/empleado.php', ['record_type' => 'entrada'], $photo)->expectText('Clock-in recorded successfully.');
+        $second->post('/empleado.php', ['record_type' => 'entrada'], $photo)->expectRedirect('empleado.php');
         $dashboard = $admin->get('/admin/dashboard.php');
         $first = optionValue($dashboard, 'John Doe (john@example.com)');
         $other = optionValue($dashboard, 'John Doe (john.second@example.com)');
@@ -344,7 +345,7 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         $worker = new Client($base);
         employeeSignIn($worker, 'rehire@example.com', $password)->expectRedirect('empleado.php');
         choosePassword($worker, '/password.php', $password, 'rehire test passphrase', 'empleado.php');
-        $worker->post('/empleado.php', ['record_type' => 'entrada'], $photo)->expectText('Clock-in recorded successfully.');
+        $worker->post('/empleado.php', ['record_type' => 'entrada'], $photo)->expectRedirect('empleado.php');
 
         $page = $admin->get('/admin/dashboard.php');
         if (!preg_match('/rehire@example\.com<\/td>.*?name="id" value="(\d+)"/s', $page->body, $id)) {
@@ -367,6 +368,42 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         choosePassword($back, '/password.php', $again, 'rehire test again', 'empleado.php');
         $back->get('/empleado.php')->expectText('class="photo-thumb"')->expectNoText('No records for today.');
         $admin->get('/admin/dashboard.php')->expectText('rehire@example.com</td>')->expectNoText('access removed');
+    });
+
+    step('only the next punch is accepted, once, and a refresh repeats nothing', function () use ($base, $admin, $photo, $app) {
+        $admin->get('/admin/dashboard.php');
+        $password = temporaryPasswordOn($admin->post('/admin/dashboard.php', [
+            'action' => 'add_employee', 'emp_name' => 'Punch Test', 'emp_email' => 'punch.test@example.com',
+        ]));
+        $worker = new Client($base);
+        employeeSignIn($worker, 'punch.test@example.com', $password)->expectRedirect('empleado.php');
+        choosePassword($worker, '/password.php', $password, 'punch test passphrase', 'empleado.php');
+        $punches = function () use ($app): int {
+            $pdo = new PDO("sqlite:$app/data/attendance.sqlite");
+            return (int) $pdo->query("SELECT COUNT(*) FROM attendance_records r JOIN employees e ON e.id = r.employee_id
+                WHERE e.email = 'punch.test@example.com'")->fetchColumn();
+        };
+        $photos = fn () => count(glob("$app/uploads/*"));
+
+        $worker->get('/empleado.php')->expectText('name="record_type" value="entrada"')->expectNoText('value="salida"')
+            ->expectText('data-submit-once');
+        $before = $photos();
+        $worker->post('/empleado.php', ['record_type' => 'salida'], $photo)->expectStatus(200)
+            ->expectText('You haven&#039;t clocked in');
+        $worker->post('/empleado.php', ['record_type' => 'entrada'], $photo)->expectRedirect('empleado.php');
+        $worker->get('/empleado.php')->expectText('Clock-in recorded successfully.')->expectText('name="record_type" value="salida"')
+            ->expectNoText('value="entrada"');
+        $worker->get('/empleado.php')->expectNoText('Clock-in recorded successfully.');
+        $worker->post('/empleado.php', ['record_type' => 'entrada'], $photo)->expectStatus(200)->expectText('already clocked in');
+        if ($punches() !== 1 || $photos() !== $before + 1) {
+            throw new Failure('a refused punch was saved, or left its photo behind');
+        }
+        $worker->post('/empleado.php', ['record_type' => 'salida'], $photo)->expectRedirect('empleado.php');
+        $worker->get('/empleado.php')->expectText('Clock-out recorded successfully.')->expectText('value="entrada"');
+        $worker->post('/empleado.php', ['record_type' => 'salida'], $photo)->expectText('You haven&#039;t clocked in');
+        if ($punches() !== 2) {
+            throw new Failure('expected exactly 2 punches, got ' . $punches());
+        }
     });
 
     step('a reset gives a new temporary password and the old one stops working', function () use ($base, $admin, $scheduler) {
