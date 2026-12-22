@@ -12,6 +12,7 @@
 ![Inglés y español](https://img.shields.io/badge/i18n-EN%20%7C%20ES-0891B2?style=for-the-badge)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-2EA44F?style=for-the-badge)](LICENSE)
 
+[![CI](https://img.shields.io/github/actions/workflow/status/CrisLottz/workforce-management/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/CrisLottz/workforce-management/actions/workflows/ci.yml)
 [![Último commit](https://img.shields.io/github/last-commit/CrisLottz/workforce-management?style=flat-square)](https://github.com/CrisLottz/workforce-management/commits/main)
 [![Issues abiertos](https://img.shields.io/github/issues/CrisLottz/workforce-management?style=flat-square)](https://github.com/CrisLottz/workforce-management/issues)
 [![Estrellas](https://img.shields.io/github/stars/CrisLottz/workforce-management?style=flat-square)](https://github.com/CrisLottz/workforce-management/stargazers)
@@ -130,6 +131,14 @@ GET /admin/export.php?date=AAAA-MM-DD&employee=<nombre completo>&type=entrada|sa
 ```
 
 Todos los parámetros son opcionales y equivalen a los filtros del panel. Requiere sesión de administrador. Columnas: nombre, tipo, fecha, hora, latitud, longitud, precisión y zona horaria.
+
+## Pruebas
+
+```bash
+php tests/smoke.php
+```
+
+La prueba copia la app a una carpeta temporal, así que nunca lee ni cambia tus propios `data/` y `uploads/`. Sirve la copia con el servidor integrado de PHP y recorre cada rol con las cuentas de ejemplo. Falla si un paso se rompe o si PHP registra cualquier advertencia o aviso. GitHub Actions la ejecuta, junto con `php -l` en cada archivo, en PHP 8.1 y 8.4 en cada pull request.
 
 ## Licencia
 

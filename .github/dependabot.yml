@@ -1,0 +1,7 @@
+# Opens a PR once a month when a pinned GitHub Action has a new version.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
