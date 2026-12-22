@@ -12,7 +12,7 @@ $temporary = null;           // a new temporary password, shown once on this pag
 // Back to the dashboard after a delete, keeping the filters the admin was looking at.
 function redirectToDashboard(array $flag): never
 {
-    $filters = array_intersect_key($_GET, array_flip(['date', 'employee', 'type']));
+    $filters = array_intersect_key($_GET, array_flip(['date', 'employee', 'type', 'page']));
     header('Location: dashboard.php?' . http_build_query($filters + $flag));
     exit;
 }
@@ -141,7 +141,13 @@ if ($postAction === 'delete_record') {
 $date = $_GET['date'] ?? appDate();
 $employee = $_GET['employee'] ?? '';
 $type = $_GET['type'] ?? '';
-$records = getFilteredRecords($date, $employee, $type);
+// Detailed records, one page at a time (issue #23); the counts come from SQL, not from the rows.
+const RECORDS_PER_PAGE = 50;
+$counts = countFilteredRecords($date, $employee, $type);
+$pages = max(1, (int) ceil($counts['records'] / RECORDS_PER_PAGE));
+$page = min($pages, max(1, (int) ($_GET['page'] ?? 1)));
+$records = getFilteredRecords($date, $employee, $type, null, RECORDS_PER_PAGE, ($page - 1) * RECORDS_PER_PAGE);
+$pageLink = fn (int $to): string => 'dashboard.php?' . http_build_query(['date' => $date, 'employee' => $employee, 'type' => $type, 'page' => $to]);
 $employees = getEmployees();
 $summary = getDailySummary($date, $employee);
 
@@ -155,7 +161,7 @@ $failedAdmin->execute([time() - 24 * 3600]);
 $failedAdminSignIns = (int) $failedAdmin->fetchColumn();
 
 // Estadísticas
-$totalEmployees = count(array_unique(array_map('recordOwnerKey', $records)));
+$totalEmployees = $counts['people'];
 $presentTodayStmt = db()->prepare("SELECT COUNT(DISTINCT COALESCE('id:' || employee_id, 'name:' || full_name)) FROM attendance_records WHERE record_date = ? AND record_type = 'entrada'");
 $presentTodayStmt->execute([appDate()]);
 $presentToday = (int) $presentTodayStmt->fetchColumn();
@@ -432,7 +438,7 @@ $avgHours = $worked ? round(array_sum($worked) / count($worked) / 60, 1) . 'h' :
                             <td>
                                 <?= locationCell($record) ?>
                             </td>
-                            <td><a href="../photo.php?id=<?= (int)$record['id'] ?>" target="_blank"><img src="../photo.php?id=<?= (int)$record['id'] ?>" class="photo-thumb" alt="<?= t('photo') ?>"></a></td>
+                            <td><a href="../photo.php?id=<?= (int)$record['id'] ?>" target="_blank"><img src="../photo.php?id=<?= (int)$record['id'] ?>" class="photo-thumb" alt="<?= t('photo') ?>" width="54" height="54" loading="lazy" decoding="async"></a></td>
                             <td>
                                 <form method="post" class="inline-form">
                                     <?= csrfField() ?>
@@ -447,6 +453,13 @@ $avgHours = $worked ? round(array_sum($worked) / count($worked) / 60, 1) . 'h' :
                 </tbody>
             </table>
         </div>
+        <?php if ($counts['records'] > 0): ?>
+            <nav class="pagination" aria-label="<?= e(t('detailed_records')) ?>">
+                <?php if ($page > 1): ?><a class="btn btn-secondary" href="<?= e($pageLink($page - 1)) ?>"><?= t('page_previous') ?></a><?php else: ?><span></span><?php endif; ?>
+                <span class="hint"><?= e(sprintf(t('pagination_showing'), ($page - 1) * RECORDS_PER_PAGE + 1, ($page - 1) * RECORDS_PER_PAGE + count($records), $counts['records'])) ?></span>
+                <?php if ($page < $pages): ?><a class="btn btn-secondary" href="<?= e($pageLink($page + 1)) ?>"><?= t('page_next') ?></a><?php else: ?><span></span><?php endif; ?>
+            </nav>
+        <?php endif; ?>
     </div>
 </div>
 </body>

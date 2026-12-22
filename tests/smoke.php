@@ -265,6 +265,49 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         $admin->get('/admin/dashboard.php?lang=en');
     });
 
+    step('a long day is paged 50 records at a time, and the export streams all of them', function () use ($admin, $app) {
+        $pdo = new PDO("sqlite:$app/data/attendance.sqlite");
+        $john = (int) $pdo->query("SELECT id FROM employees WHERE email = 'john@example.com'")->fetchColumn();
+        $insert = $pdo->prepare("INSERT INTO attendance_records (employee_id, full_name, record_type, record_date, record_time,
+            recorded_at, timezone, photo_path, created_at) VALUES (?, 'John Doe', ?, '2026-04-01', ?, ?, 'America/Denver', 'uploads/none.png', ?)");
+        $pdo->beginTransaction();
+        for ($i = 0; $i < 120; $i++) {
+            $time = sprintf('%02d:%02d:00', 6 + intdiv($i, 60), $i % 60);
+            $insert->execute([$john, $i % 2 ? 'salida' : 'entrada', $time, "2026-04-01 $time", "2026-04-01 $time"]);
+        }
+        $pdo->commit();
+
+        $rows = fn (Response $page) => substr_count($page->body, 'value="delete_record"');
+        $first = $admin->get('/admin/dashboard.php?date=2026-04-01')->expectText('Showing 1–50 of 120 records')
+            ->expectText('loading="lazy"')->expectText('page=2')->expectNoText('← Previous')
+            ->expectText('<div class="stat-number">1</div><div class="stat-label">Total filtered');
+        if ($rows($first) !== 50 || !str_contains($first->body, '07:59:00')) {
+            throw new Failure('page 1 should hold the 50 newest punches');
+        }
+        $third = $admin->get('/admin/dashboard.php?date=2026-04-01&employee=&type=&page=3')
+            ->expectText('Showing 101–120 of 120 records')->expectText('← Previous')->expectNoText('Next →');
+        if ($rows($third) !== 20 || !str_contains($third->body, '06:00:00')) {
+            throw new Failure('page 3 should hold the 20 oldest punches');
+        }
+        $admin->get('/admin/dashboard.php?date=2026-04-01&type=entrada')->expectText('of 60 records');
+        if ($rows($admin->get('/admin/dashboard.php?date=2026-04-01&page=99')) !== 20) {
+            throw new Failure('a page past the end should show the last page');
+        }
+        $csv = $admin->get('/admin/export.php?date=2026-04-01')->expectStatus(200);
+        if (substr_count(trim($csv->body), "\n") !== 120) {
+            throw new Failure('the export should hold a header and 120 rows');
+        }
+        // A delete from page 2 comes back to page 2.
+        $second = $admin->get('/admin/dashboard.php?date=2026-04-01&page=2');
+        preg_match('/value="delete_record">\s*<input type="hidden" name="id" value="(\d+)"/', $second->body, $id);
+        $back = $admin->post('/admin/dashboard.php?date=2026-04-01&employee=&type=&page=2', ['action' => 'delete_record', 'id' => $id[1]])
+            ->expectRedirect('dashboard.php');
+        if (!str_contains($back->header('location'), 'page=2')) {
+            throw new Failure('the delete lost the page: ' . $back->header('location'));
+        }
+        $admin->get('/admin/dashboard.php?date=2026-04-01&page=2')->expectText('Showing 51–100 of 119 records');
+    });
+
     step('the administrator signs in again and sees the punch', function () use ($base, $admin) {
         $again = new Client($base);
         $again->get('/admin/login.php')->expectStatus(200);

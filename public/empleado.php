@@ -311,7 +311,7 @@ if ($me !== null) {
                                 <td>
                                     <?= locationCell($record) ?>
                                 </td>
-                                <td><img src="photo.php?id=<?= (int)$record['id'] ?>" class="photo-thumb" alt="<?= t('photo') ?>"></td>
+                                <td><img src="photo.php?id=<?= (int)$record['id'] ?>" class="photo-thumb" alt="<?= t('photo') ?>" width="54" height="54" loading="lazy" decoding="async"></td>
                             </tr>
                         <?php endforeach; ?>
                         </tbody>

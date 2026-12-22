@@ -447,24 +447,22 @@ function getEmployees(bool $activeOnly = false): array
  * Punches matching the dashboard's filters, newest first. The name shown is the employee's current one;
  * a punch's own copy of the name is used only when it belongs to no account.
  */
-function getFilteredRecords(?string $date, ?string $employee, ?string $type, ?array $between = null): array
+/**
+ * The FROM and WHERE of the record filters, with their parameters. $between is [first date, last date].
+ * $employee is a value from getEmployees(): an employee id, or `name:` for punches without an account.
+ */
+function recordFilter(?string $date, ?string $employee, ?string $type, ?array $between = null): array
 {
-    $sql = "SELECT r.id, r.employee_id, COALESCE(e.full_name, r.full_name) AS full_name, r.record_type,
-                r.record_date, r.record_time, r.recorded_at, r.timezone, r.latitude, r.longitude, r.accuracy,
-                r.photo_path
-            FROM attendance_records r LEFT JOIN employees e ON e.id = r.employee_id
-            WHERE 1=1";
+    $sql = " FROM attendance_records r LEFT JOIN employees e ON e.id = r.employee_id WHERE 1=1";
     $params = [];
-
     if (!empty($date)) {
         $sql .= " AND r.record_date = ?";
         $params[] = $date;
     }
-    if ($between !== null) { // [first date, last date], both included
+    if ($between !== null) {
         $sql .= " AND r.record_date BETWEEN ? AND ?";
         array_push($params, ...$between);
     }
-    // $employee is a value from getEmployees(): an employee id, or `name:` for punches without an account.
     if (!empty($employee) && str_starts_with($employee, 'name:')) {
         $sql .= " AND r.employee_id IS NULL AND r.full_name = ?";
         $params[] = substr($employee, 5);
@@ -476,11 +474,37 @@ function getFilteredRecords(?string $date, ?string $employee, ?string $type, ?ar
         $sql .= " AND r.record_type = ?";
         $params[] = $type;
     }
+    return [$sql, $params];
+}
 
-    $sql .= " ORDER BY r.recorded_at DESC";
+/** The filtered punches as a statement that yields rows one at a time, newest first; see recordFilter(). */
+function filteredRecordsStatement(?string $date, ?string $employee, ?string $type, ?array $between = null, ?int $limit = null, int $offset = 0): PDOStatement
+{
+    [$from, $params] = recordFilter($date, $employee, $type, $between);
+    $sql = "SELECT r.id, r.employee_id, COALESCE(e.full_name, r.full_name) AS full_name, r.record_type,
+                r.record_date, r.record_time, r.recorded_at, r.timezone, r.latitude, r.longitude, r.accuracy,
+                r.photo_path" . $from . " ORDER BY r.recorded_at DESC, r.id DESC";
+    if ($limit !== null) {
+        $sql .= ' LIMIT ' . max(0, $limit) . ' OFFSET ' . max(0, $offset);
+    }
     $stmt = db()->prepare($sql);
     $stmt->execute($params);
-    return $stmt->fetchAll();
+    return $stmt;
+}
+
+function getFilteredRecords(?string $date, ?string $employee, ?string $type, ?array $between = null, ?int $limit = null, int $offset = 0): array
+{
+    return filteredRecordsStatement($date, $employee, $type, $between, $limit, $offset)->fetchAll();
+}
+
+/** How many punches, and how many different people, match the filters (issue #23: counted by SQL). */
+function countFilteredRecords(?string $date, ?string $employee, ?string $type): array
+{
+    [$from, $params] = recordFilter($date, $employee, $type);
+    $stmt = db()->prepare("SELECT COUNT(*), COUNT(DISTINCT COALESCE('id:' || r.employee_id, 'name:' || r.full_name))" . $from);
+    $stmt->execute($params);
+    [$records, $people] = $stmt->fetch(PDO::FETCH_NUM);
+    return ['records' => (int) $records, 'people' => (int) $people];
 }
 
 /** Who a punch belongs to: its employee id, or its name for history without one. */
