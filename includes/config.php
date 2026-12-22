@@ -8,6 +8,11 @@ define('REQUIRE_LOCATION', false);
 // A location whose accuracy is worse than this many meters is flagged as approximate.
 define('POOR_ACCURACY_METERS', 100);
 
+// Allowed places (issue #42), managed on the dashboard. With no places, punches aren't checked. With
+// false, a punch outside every place is saved and flagged with the distance; with true, it is refused,
+// clock-outs included, and so is a punch without a location (or blocking it would skip the check).
+define('GEOFENCE_REFUSE', false);
+
 // Error details (issue #24). With false, an unexpected error shows a generic message and its details go
 // only to the server's error log. Set it to true on a development machine to see them on the page too.
 // Never leave it on where others can reach the app: the details include SQL and server paths.

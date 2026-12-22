@@ -292,6 +292,56 @@ function cleanLocation(string $latitude, string $longitude, string $accuracy): ?
 }
 
 /**
+ * A place's coordinates as people paste them, like "39.7392, -104.9903" from Google Maps, with or
+ * without parentheses. Returns the same array as cleanLocation(), or null.
+ */
+function parseCoordinates(string $text): ?array
+{
+    $parts = preg_split('/\s*[,;]\s*|\s+/', trim($text, " \t\r\n()"));
+    return $parts !== false && count($parts) === 2 ? cleanLocation($parts[0], $parts[1], '') : null;
+}
+
+/** Meters between two points on Earth, in a straight line over its surface (haversine). */
+function distanceMeters(float $latA, float $lonA, float $latB, float $lonB): float
+{
+    $a = sin(deg2rad($latB - $latA) / 2) ** 2
+        + cos(deg2rad($latA)) * cos(deg2rad($latB)) * sin(deg2rad($lonB - $lonA) / 2) ** 2;
+    return 2 * 6371000 * asin(min(1.0, sqrt($a)));
+}
+
+/**
+ * Measures a punch against the allowed places (issue #42). It is outside when it is beyond the radius
+ * of every place by more than the location's own accuracy, because a phone indoors can be tens of
+ * meters off. That margin stops at $maxMargin: a "± 5 km" location must not count as being everywhere.
+ * Returns the place it is in, or the nearest one, or null when there are no places to check.
+ *
+ * @param array{latitude: string, longitude: string, accuracy: ?string} $location from cleanLocation()
+ * @param list<array{name: string, latitude: float|string, longitude: float|string, radius_m: int|string}> $places
+ * @return ?array{place: string, distance: int, outside: bool}
+ */
+function checkPlaces(array $location, array $places, float $maxMargin): ?array
+{
+    $margin = min((float) ($location['accuracy'] ?? 0), $maxMargin);
+    $best = null;
+    $bestBeyond = INF;
+    foreach ($places as $place) {
+        $distance = distanceMeters((float) $location['latitude'], (float) $location['longitude'], (float) $place['latitude'], (float) $place['longitude']);
+        $beyond = $distance - (int) $place['radius_m']; // meters past its edge; negative inside
+        if ($beyond < $bestBeyond) {
+            $bestBeyond = $beyond;
+            $best = ['place' => $place['name'], 'distance' => (int) round($distance), 'outside' => $beyond > $margin];
+        }
+    }
+    return $best;
+}
+
+/** A distance as people read it: "850 m", "2.3 km", "48 km". */
+function formatDistance(int $meters): string
+{
+    return $meters < 1000 ? "$meters m" : number_format($meters / 1000, $meters < 9950 ? 1 : 0, '.', '') . ' km';
+}
+
+/**
  * An error whose message was written for the person using the app, in their language: a validation
  * problem such as a missing field or a refused photo (issue #24). Only these are shown as they are; any
  * other exception is logged and the page shows a generic message instead.

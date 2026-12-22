@@ -146,6 +146,22 @@ function schemaMigrations(): array
         4 => [
             "DELETE FROM schedules WHERE is_off = 0 AND (COALESCE(start_time, '') = '' OR COALESCE(end_time, '') = '')",
         ],
+        // 5 — issue #42: the places where people may punch, and what each punch was measured against.
+        // The result is stored with the punch, so moving or deleting a place never rewrites history.
+        // outside_area is NULL when nothing was checked: no places yet, no location, or an older punch.
+        5 => [
+            "CREATE TABLE places (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                latitude REAL NOT NULL,
+                longitude REAL NOT NULL,
+                radius_m INTEGER NOT NULL,
+                created_at TEXT NOT NULL
+            )",
+            "ALTER TABLE attendance_records ADD COLUMN place_name TEXT",
+            "ALTER TABLE attendance_records ADD COLUMN place_distance_m INTEGER",
+            "ALTER TABLE attendance_records ADD COLUMN outside_area INTEGER",
+        ],
     ];
 }
 

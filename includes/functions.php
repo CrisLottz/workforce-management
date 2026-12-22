@@ -346,14 +346,18 @@ function appTime(): string
     return appNow()->format('H:i:s');
 }
 
+function mapUrl(string $latitude, string $longitude): string
+{
+    return 'https://maps.google.com/?q=' . rawurlencode($latitude . ',' . $longitude);
+}
+
 /** The location column of a punch, for the record tables: a map link and its accuracy, or a flag (issue #17). */
 function locationCell(array $record): string
 {
     if ($record['latitude'] === null || $record['latitude'] === '' || $record['longitude'] === null || $record['longitude'] === '') {
         return '<span class="badge badge-salida">' . e(t('no_location')) . '</span>';
     }
-    $url = 'https://maps.google.com/?q=' . rawurlencode($record['latitude'] . ',' . $record['longitude']);
-    $html = '<a href="' . e($url) . '" target="_blank" rel="noopener noreferrer">' . e(t('view_map')) . '</a>';
+    $html = '<a href="' . e(mapUrl($record['latitude'], $record['longitude'])) . '" target="_blank" rel="noopener noreferrer">' . e(t('view_map')) . '</a>';
     if (is_numeric($record['accuracy'] ?? null)) {
         $meters = (int) round((float) $record['accuracy']);
         $html .= ' <span class="hint">± ' . $meters . ' m</span>';
@@ -361,7 +365,26 @@ function locationCell(array $record): string
             $html .= ' <span class="badge badge-salida">' . e(t('location_approximate')) . '</span>';
         }
     }
+    // Where it was, against the allowed places of that moment (issue #42). NULL: nothing was checked.
+    if (($record['outside_area'] ?? null) !== null) {
+        $distance = formatDistance((int) $record['place_distance_m']);
+        $html .= (int) $record['outside_area'] === 1
+            ? ' <span class="badge badge-salida" title="' . e(sprintf(t('distance_from_place'), $distance, $record['place_name'])) . '">' . e(sprintf(t('outside_area'), $distance)) . '</span>'
+            : ' <span class="hint">· ' . e($record['place_name']) . '</span>';
+    }
     return $html;
+}
+
+/** The places where people may punch, by name (issue #42). None means punches aren't checked. */
+function allowedPlaces(): array
+{
+    return db()->query("SELECT id, name, latitude, longitude, radius_m FROM places ORDER BY name COLLATE NOCASE, id")->fetchAll();
+}
+
+/** Whether a punch needs a location: by its own setting, or because the places refuse punches. */
+function locationRequired(): bool
+{
+    return REQUIRE_LOCATION || (GEOFENCE_REFUSE && allowedPlaces() !== []);
 }
 
 /** A punch type as people read it: Clock In / Clock Out, Entrada / Salida (issue #6). The stored value stays. */
@@ -488,8 +511,9 @@ function getEmployees(bool $activeOnly = false): array
 /**
  * The FROM and WHERE of the record filters, with their parameters. $between is [first date, last date].
  * $employee is a value from getEmployees(): an employee id, or `name:` for punches without an account.
+ * $area 'outside' keeps only the punches flagged outside the allowed places.
  */
-function recordFilter(?string $date, ?string $employee, ?string $type, ?array $between = null): array
+function recordFilter(?string $date, ?string $employee, ?string $type, ?array $between = null, ?string $area = null): array
 {
     $sql = " FROM attendance_records r LEFT JOIN employees e ON e.id = r.employee_id WHERE 1=1";
     $params = [];
@@ -512,16 +536,19 @@ function recordFilter(?string $date, ?string $employee, ?string $type, ?array $b
         $sql .= " AND r.record_type = ?";
         $params[] = $type;
     }
+    if ($area === 'outside') {
+        $sql .= " AND r.outside_area = 1";
+    }
     return [$sql, $params];
 }
 
 /** The filtered punches as a statement that yields rows one at a time, newest first; see recordFilter(). */
-function filteredRecordsStatement(?string $date, ?string $employee, ?string $type, ?array $between = null, ?int $limit = null, int $offset = 0): PDOStatement
+function filteredRecordsStatement(?string $date, ?string $employee, ?string $type, ?array $between = null, ?int $limit = null, int $offset = 0, ?string $area = null): PDOStatement
 {
-    [$from, $params] = recordFilter($date, $employee, $type, $between);
+    [$from, $params] = recordFilter($date, $employee, $type, $between, $area);
     $sql = "SELECT r.id, r.employee_id, COALESCE(e.full_name, r.full_name) AS full_name, r.record_type,
                 r.record_date, r.record_time, r.recorded_at, r.timezone, r.latitude, r.longitude, r.accuracy,
-                r.photo_path" . $from . " ORDER BY r.recorded_at DESC, r.id DESC";
+                r.photo_path, r.place_name, r.place_distance_m, r.outside_area" . $from . " ORDER BY r.recorded_at DESC, r.id DESC";
     if ($limit !== null) {
         $sql .= ' LIMIT ' . max(0, $limit) . ' OFFSET ' . max(0, $offset);
     }
@@ -530,15 +557,15 @@ function filteredRecordsStatement(?string $date, ?string $employee, ?string $typ
     return $stmt;
 }
 
-function getFilteredRecords(?string $date, ?string $employee, ?string $type, ?array $between = null, ?int $limit = null, int $offset = 0): array
+function getFilteredRecords(?string $date, ?string $employee, ?string $type, ?array $between = null, ?int $limit = null, int $offset = 0, ?string $area = null): array
 {
-    return filteredRecordsStatement($date, $employee, $type, $between, $limit, $offset)->fetchAll();
+    return filteredRecordsStatement($date, $employee, $type, $between, $limit, $offset, $area)->fetchAll();
 }
 
 /** How many punches, and how many different people, match the filters (issue #23: counted by SQL). */
-function countFilteredRecords(?string $date, ?string $employee, ?string $type): array
+function countFilteredRecords(?string $date, ?string $employee, ?string $type, ?string $area = null): array
 {
-    [$from, $params] = recordFilter($date, $employee, $type);
+    [$from, $params] = recordFilter($date, $employee, $type, null, $area);
     $stmt = db()->prepare("SELECT COUNT(*), COUNT(DISTINCT COALESCE('id:' || r.employee_id, 'name:' || r.full_name))" . $from);
     $stmt->execute($params);
     [$records, $people] = $stmt->fetch(PDO::FETCH_NUM);

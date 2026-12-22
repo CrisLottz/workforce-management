@@ -55,6 +55,50 @@ $failed |= runAgainstApp($root, fn (string $app) => setConfig($app, 'REQUIRE_LOC
     });
 });
 
+echo "\n== GEOFENCE_REFUSE = true\n";
+$failed |= runAgainstApp($root, fn (string $app) => setConfig($app, 'GEOFENCE_REFUSE', 'true'), function (string $base, string $app): void {
+    $photo = photoUpload();
+    $admin = new Client($base);
+    $worker = new Client($base);
+    $punch = fn (string $type, array $location) => $worker->post('/empleado.php', ['record_type' => $type] + $location, $photo);
+    $at = fn (string $latitude, string $accuracy = '10') => ['latitude' => $latitude, 'longitude' => '-104.9903', 'accuracy' => $accuracy];
+
+    step('setup: an administrator and an employee', function () use ($admin, $worker) {
+        $admin->get('/admin/setup.php');
+        $admin->post('/admin/setup.php', ['username' => 'admin', 'password' => 'settings admin pass', 'confirm_password' => 'settings admin pass'])
+            ->expectRedirect('dashboard.php');
+        $admin->get('/admin/dashboard.php');
+        $password = temporaryPasswordOn($admin->post('/admin/dashboard.php', [
+            'action' => 'add_employee', 'emp_name' => 'Field Worker', 'emp_email' => 'field@example.com',
+        ]));
+        $worker->get('/empleado.php');
+        $worker->post('/empleado.php', ['action' => 'login', 'email' => 'field@example.com', 'password' => $password])->expectRedirect('empleado.php');
+        choosePassword($worker, '/password.php', $password, 'field worker passphrase', 'empleado.php');
+    });
+
+    step('GEOFENCE_REFUSE: without places nothing is refused', function () use ($worker, $punch) {
+        $worker->get('/empleado.php')->expectText('data-require-location="0"');
+        $punch('entrada', [])->expectRedirect('empleado.php');
+    });
+
+    step('GEOFENCE_REFUSE: with a place, a punch outside it or without a location is refused', function () use ($admin, $worker, $punch, $at, $app) {
+        $admin->get('/admin/dashboard.php');
+        $admin->post('/admin/dashboard.php', ['action' => 'add_place', 'place_name' => 'Main office', 'place_coordinates' => '39.7392, -104.9903', 'place_radius' => '150'])
+            ->expectRedirect('dashboard.php');
+        $admin->get('/admin/dashboard.php')->expectText('or without a location, is refused');
+        $worker->get('/empleado.php')->expectText('data-require-location="1"')->expectText('type="submit" disabled');
+        $punch('salida', [])->expectStatus(200)->expectText('Your location is required');
+        $punch('salida', $at('39.7592'))->expectStatus(200)->expectText('2.2 km from Main office. Nothing was saved');
+        $punch('salida', $at('39.7592', '5000'))->expectStatus(200)->expectText('Nothing was saved');
+        $photos = count(glob("$app/uploads/*") ?: []);
+        if ($photos !== 1) {
+            throw new Failure("$photos photos kept, expected only the first punch's");
+        }
+        $punch('salida', $at('39.7395'))->expectRedirect('empleado.php');
+        $worker->get('/empleado.php')->expectText('Clock-out recorded successfully.');
+    });
+});
+
 // A database that can't be opened: the path is a folder. The error must not reach the page (issue #24).
 $brokenDatabase = function (string $app): void {
     mkdir("$app/data/attendance.sqlite", 0775, true);
