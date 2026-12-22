@@ -12,6 +12,7 @@ English · [Español](README.es.md)
 ![English and Spanish](https://img.shields.io/badge/i18n-EN%20%7C%20ES-0891B2?style=for-the-badge)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2EA44F?style=for-the-badge)](LICENSE)
 
+[![CI](https://img.shields.io/github/actions/workflow/status/CrisLottz/workforce-management/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/CrisLottz/workforce-management/actions/workflows/ci.yml)
 [![Last commit](https://img.shields.io/github/last-commit/CrisLottz/workforce-management?style=flat-square)](https://github.com/CrisLottz/workforce-management/commits/main)
 [![Open issues](https://img.shields.io/github/issues/CrisLottz/workforce-management?style=flat-square)](https://github.com/CrisLottz/workforce-management/issues)
 [![Stars](https://img.shields.io/github/stars/CrisLottz/workforce-management?style=flat-square)](https://github.com/CrisLottz/workforce-management/stargazers)
@@ -130,6 +131,14 @@ GET /admin/export.php?date=YYYY-MM-DD&employee=<full name>&type=entrada|salida
 ```
 
 All parameters are optional and match the dashboard's filters. It needs an administrator session. Columns: name, type, date, time, latitude, longitude, accuracy and timezone.
+
+## Tests
+
+```bash
+php tests/smoke.php
+```
+
+The smoke test copies the app to a temporary folder, so it never reads or changes your own `data/` and `uploads/`. It serves the copy with PHP's built-in server and walks through each role with the seeded accounts. It fails on a broken step or on any PHP warning or notice. GitHub Actions runs it, together with `php -l` on every file, on PHP 8.1 and 8.4 for each pull request.
 
 ## License
 
