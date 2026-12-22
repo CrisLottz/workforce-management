@@ -293,6 +293,17 @@ try {
         $admin->get('/admin/dashboard.php')->expectStatus(200)->expectText('John Doe');
     });
 
+    step('deletes ask for confirmation in every language', function () use ($admin) {
+        foreach (['en' => 'this employee&#039;s access', 'es' => 'eliminar el acceso de este empleado'] as $lang => $question) {
+            $admin->get("/admin/dashboard.php?lang=$lang")
+                ->expectText('data-confirm="')
+                ->expectText($question)
+                ->expectNoText('onclick="return confirm(');
+        }
+        $admin->get('/admin/dashboard.php?lang=en');
+        $admin->get('/assets/app.js')->expectStatus(200)->expectText("getAttribute('data-confirm')");
+    });
+
     step('the CSV export answers with the punch', function () use ($admin) {
         $csv = $admin->get('/admin/export.php')->expectStatus(200)->expectText('John Doe');
         if (!str_starts_with($csv->header('content-type'), 'text/csv')) {
