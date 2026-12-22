@@ -9,6 +9,8 @@ function db(): PDO
         $pdo = new PDO('sqlite:' . DB_PATH);
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        // Wait up to 5 s for another request's write to finish instead of failing at once.
+        $pdo->setAttribute(PDO::ATTR_TIMEOUT, 5);
         initializeDatabase($pdo);
     }
 
@@ -17,6 +19,10 @@ function db(): PDO
 
 function initializeDatabase(PDO $pdo): void
 {
+    // The first tables, as every install has had them. Later changes are migrations (below), so an
+    // old database and a new one end up with the same schema. No account is seeded: the first visit
+    // to the admin panel creates the administrator (admin/setup.php).
+
     // 1. Tabla de administradores
     $pdo->exec("CREATE TABLE IF NOT EXISTS admin_users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -41,7 +47,7 @@ function initializeDatabase(PDO $pdo): void
         created_at TEXT NOT NULL
     )");
 
-    // 3. NUEVA: Tabla de empleados para autenticación
+    // 3. Tabla de empleados para autenticación
     $pdo->exec("CREATE TABLE IF NOT EXISTS employees (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         full_name TEXT NOT NULL,
@@ -71,43 +77,53 @@ function initializeDatabase(PDO $pdo): void
         created_at TEXT NOT NULL
     )");
 
-    // 4. Sembrar Administrador por defecto
-    $countAdmin = (int) $pdo->query("SELECT COUNT(*) FROM admin_users")->fetchColumn();
-    if ($countAdmin === 0) {
-        $stmtAdmin = $pdo->prepare("INSERT INTO admin_users (username, password_hash, created_at) VALUES (?, ?, ?)");
-        $stmtAdmin->execute([
-            'admin',
-            password_hash('Admin123*', PASSWORD_DEFAULT),
-            date('Y-m-d H:i:s')
-        ]);
+    migrateDatabase($pdo);
+}
+
+/**
+ * Schema changes since the first tables, each applied once and in order. SQLite's user_version holds
+ * the number of the last one applied. Add a change at the end with the next number; never edit one
+ * that has shipped, because databases out there already ran it.
+ *
+ * A step is an SQL statement or a function that receives the connection.
+ */
+function schemaMigrations(): array
+{
+    return [
+        // 1 — issue #10: an account given a temporary password, or still on a published default one,
+        // must choose its own at the next sign-in.
+        1 => [
+            "ALTER TABLE admin_users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE employees ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE scheduler_users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0",
+        ],
+    ];
+}
+
+function migrateDatabase(PDO $pdo): void
+{
+    $migrations = schemaMigrations();
+    if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() >= max(array_keys($migrations))) {
+        return;
     }
 
-    // 5. Seed default test employees
-    $countEmp = (int) $pdo->query("SELECT COUNT(*) FROM employees")->fetchColumn();
-    if ($countEmp === 0) {
-        $now = date('Y-m-d H:i:s');
-        
-        $employees = [
-            ['John Doe', 'john@example.com', 'password123'],
-            ['Jane Doe', 'jane@example.com', 'password123'],
-        ];
-
-        $stmtEmp = $pdo->prepare("INSERT INTO employees (full_name, email, password_hash, created_at) VALUES (?, ?, ?, ?)");
-        
-        foreach ($employees as $emp) {
-            $hashedPassword = password_hash($emp[2], PASSWORD_DEFAULT);
-            $stmtEmp->execute([$emp[0], $emp[1], $hashedPassword, $now]);
+    // BEGIN IMMEDIATE takes the write lock first, so two requests can't run the same change twice;
+    // the version is read again once the lock is held.
+    $pdo->exec('BEGIN IMMEDIATE');
+    try {
+        $version = (int) $pdo->query('PRAGMA user_version')->fetchColumn();
+        foreach ($migrations as $number => $steps) {
+            if ($number <= $version) {
+                continue;
+            }
+            foreach ($steps as $step) {
+                $step instanceof Closure ? $step($pdo) : $pdo->exec($step);
+            }
+            $pdo->exec('PRAGMA user_version = ' . (int) $number);
         }
-    }
-
-    // 6. Seed a default scheduler account
-    $countScheduler = (int) $pdo->query("SELECT COUNT(*) FROM scheduler_users")->fetchColumn();
-    if ($countScheduler === 0) {
-        $stmtScheduler = $pdo->prepare("INSERT INTO scheduler_users (email, password_hash, created_at) VALUES (?, ?, ?)");
-        $stmtScheduler->execute([
-            'scheduler@example.com',
-            password_hash('password123', PASSWORD_DEFAULT),
-            date('Y-m-d H:i:s')
-        ]);
+        $pdo->exec('COMMIT');
+    } catch (Throwable $e) {
+        $pdo->exec('ROLLBACK');
+        throw $e;
     }
 }

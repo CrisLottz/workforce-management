@@ -15,18 +15,21 @@ if (isset($_GET['logout'])) {
 // The signed-in employee, loaded from the database: null if nobody is signed in, or if the
 // account was deleted since (issue #13).
 $me = currentEmployee();
+if ($me !== null) {
+    requirePasswordChosen($me); // a temporary or default password must be replaced first (issue #10)
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // A. LÓGICA DE LOGIN
     if (isset($_POST['action']) && $_POST['action'] === 'login') {
-        $email = trim($_POST['email'] ?? '');
+        $email = normalizeEmail($_POST['email'] ?? '');
         $password = $_POST['password'] ?? '';
         
-        $stmt = db()->prepare("SELECT * FROM employees WHERE email = ? LIMIT 1");
+        $stmt = db()->prepare("SELECT * FROM employees WHERE email = ? COLLATE NOCASE LIMIT 1");
         $stmt->execute([$email]);
         $emp = $stmt->fetch();
-        
-        if ($emp && password_verify($password, $emp['password_hash'])) {
+
+        if (passwordMatches('employee', $emp, $password)) {
             signIn('employee', ['employee_id' => $emp['id']]);
             header('Location: empleado.php');
             exit;
@@ -149,6 +152,7 @@ if ($me !== null) {
     </div>
 </header>
 <div class="container">
+    <?= flashHtml() ?>
     <?php if ($message): ?>
         <div class="alert alert-<?= $messageType === 'success' ? 'success' : 'error' ?>"><?= e($message) ?></div>
     <?php endif; ?>
@@ -182,6 +186,7 @@ if ($me !== null) {
         <div class="top-actions" style="margin-bottom:1rem;">
             <div class="hint"><?= t('logged_in_as') ?> <strong><?= e($me['full_name']) ?></strong> | <?= t('mandatory_timezone') ?> <strong><?= e(APP_TIMEZONE) ?></strong></div>
             <div class="actions">
+                <a class="btn btn-secondary" href="password.php"><?= t('change_password') ?></a>
                 <a class="btn btn-secondary" href="?logout=1"><?= t('logout') ?></a>
                 <a class="btn btn-primary" href="admin/login.php"><?= t('admin_panel_link') ?></a>
             </div>

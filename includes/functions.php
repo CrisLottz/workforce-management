@@ -71,17 +71,17 @@ function currentAccount(string $role, string $table, string $columns): ?array
 
 function currentEmployee(): ?array
 {
-    return currentAccount('employee', 'employees', 'id, full_name, email');
+    return currentAccount('employee', 'employees', 'id, full_name, email, must_change_password');
 }
 
 function currentScheduler(): ?array
 {
-    return currentAccount('scheduler', 'scheduler_users', 'id, email');
+    return currentAccount('scheduler', 'scheduler_users', 'id, email, must_change_password');
 }
 
 function currentAdmin(): ?array
 {
-    return currentAccount('admin', 'admin_users', 'id, username');
+    return currentAccount('admin', 'admin_users', 'id, username, must_change_password');
 }
 
 function isAdminLoggedIn(): bool
@@ -96,6 +96,7 @@ function requireAdmin(): array
         header('Location: login.php');
         exit;
     }
+    requirePasswordChosen($admin);
     return $admin;
 }
 
@@ -106,7 +107,85 @@ function requireScheduler(): array
         header('Location: login.php');
         exit;
     }
+    requirePasswordChosen($scheduler);
     return $scheduler;
+}
+
+// ---------------------------------------------------------------------------
+// Passwords (issue #10)
+// An account created or reset by an administrator gets a temporary password, and one still on a
+// published default password is flagged at sign-in. Either way, its pages send it to password.php
+// (in the role's own folder) until it chooses its own.
+// ---------------------------------------------------------------------------
+const ACCOUNT_TABLES = [
+    'employee' => 'employees',
+    'scheduler' => 'scheduler_users',
+    'admin' => 'admin_users',
+];
+
+function requirePasswordChosen(array $account): void
+{
+    if (!empty($account['must_change_password'])) {
+        header('Location: password.php');
+        exit;
+    }
+}
+
+/**
+ * Checks a sign-in's password against the account row (with its password_hash). An account still on a
+ * published default password is let in but must choose a new one, and an old hash is upgraded.
+ */
+function passwordMatches(string $role, array|false $account, string $password): bool
+{
+    if ($account === false) {
+        // The same work as a real check, so an unknown user takes as long as a wrong password.
+        password_verify($password, '$2y$12$EsHv7slAbduerSS4J1CHKebyzyTG6nwwR.yOAfBAkRXxwq9/maK7K'); // a hash of a throwaway string
+        return false;
+    }
+    if (!password_verify($password, $account['password_hash'])) {
+        return false;
+    }
+    $table = ACCOUNT_TABLES[$role];
+    if (in_array($password, KNOWN_DEFAULT_PASSWORDS, true)) {
+        db()->prepare("UPDATE $table SET must_change_password = 1 WHERE id = ?")->execute([$account['id']]);
+    }
+    if (password_needs_rehash($account['password_hash'], PASSWORD_DEFAULT)) {
+        db()->prepare("UPDATE $table SET password_hash = ? WHERE id = ?")
+            ->execute([password_hash($password, PASSWORD_DEFAULT), $account['id']]);
+    }
+    return true;
+}
+
+function setAccountPassword(string $role, int $id, string $password, bool $mustChange): void
+{
+    $table = ACCOUNT_TABLES[$role];
+    db()->prepare("UPDATE $table SET password_hash = ?, must_change_password = ? WHERE id = ?")
+        ->execute([password_hash($password, PASSWORD_DEFAULT), $mustChange ? 1 : 0, $id]);
+}
+
+// ---------------------------------------------------------------------------
+// Flash messages: shown once, on the page a redirect lands on.
+// ---------------------------------------------------------------------------
+function flash(string $message, string $type = 'success'): void
+{
+    $_SESSION['flash'] = ['message' => $message, 'type' => $type];
+}
+
+function takeFlash(): ?array
+{
+    $flash = $_SESSION['flash'] ?? null;
+    unset($_SESSION['flash']);
+    return $flash;
+}
+
+function flashHtml(): string
+{
+    $flash = takeFlash();
+    if ($flash === null) {
+        return '';
+    }
+    $type = $flash['type'] === 'error' ? 'error' : 'success';
+    return '<div class="alert alert-' . $type . '">' . e($flash['message']) . '</div>';
 }
 
 // ---------------------------------------------------------------------------

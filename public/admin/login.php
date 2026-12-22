@@ -7,16 +7,22 @@ if (isAdminLoggedIn()) {
     exit;
 }
 
+// A fresh install has no administrator yet: the setup page creates the first one (issue #10).
+if ((int) db()->query("SELECT COUNT(*) FROM admin_users")->fetchColumn() === 0) {
+    header('Location: setup.php');
+    exit;
+}
+
 $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
 
-    $stmt = db()->prepare("SELECT * FROM admin_users WHERE username = ? LIMIT 1");
+    $stmt = db()->prepare("SELECT * FROM admin_users WHERE username = ? COLLATE NOCASE LIMIT 1");
     $stmt->execute([$username]);
     $user = $stmt->fetch();
 
-    if ($user && password_verify($password, $user['password_hash'])) {
+    if (passwordMatches('admin', $user, $password)) {
         signIn('admin', ['admin_user_id' => $user['id']]);
         header('Location: dashboard.php');
         exit;

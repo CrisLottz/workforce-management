@@ -38,7 +38,7 @@
 
 <img src="docs/images/scheduler-es.png" alt="Panel del planificador: la semana de un empleado con sus horarios y días libres" width="100%">
 
-**Administrador**: crea y quita accesos de empleados, audita cada marcación con su foto y un enlace al mapa, y exporta a CSV los registros filtrados.
+**Administrador**: crea y quita las cuentas de empleados y planificadores, restablece sus contraseñas, audita cada marcación con su foto y un enlace al mapa, y exporta a CSV los registros filtrados.
 
 <img src="docs/images/admin-records-es.png" alt="Registros detallados: cada marcación con su tipo, fecha, hora, enlace al mapa y foto" width="100%">
 
@@ -55,7 +55,7 @@ Todas las capturas usan personas ficticias y fotos de relleno.
 - **Resumen diario.** Para cada empleado: primera entrada, última salida y tiempo trabajado, con filtros por fecha, empleado y tipo de registro.
 - **Exportación CSV** de los registros que coinciden con los filtros.
 - **Inglés y español.** El idioma sale de `?lang=`, luego de la sesión, luego del `Accept-Language` del navegador y, si no, inglés.
-- **Solo hace falta PHP.** No hay Composer, npm ni paso de build. Un archivo SQLite es toda la base de datos, y las tablas se crean en la primera visita.
+- **Solo hace falta PHP.** No hay Composer, npm ni paso de build. Un archivo SQLite es toda la base de datos. Las tablas se crean en la primera visita, y una base anterior se actualiza sola.
 
 ## Inicio rápido
 
@@ -65,15 +65,7 @@ cd workforce-management
 php -S localhost:8000 -t public
 ```
 
-Abre <http://localhost:8000> y elige un rol. Estas cuentas se crean en la primera visita:
-
-| Rol | Usuario | Contraseña |
-|---|---|---|
-| Administrador | `admin` | `Admin123*` |
-| Planificador | `scheduler@example.com` | `password123` |
-| Empleado | `john@example.com` o `jane@example.com` | `password123` |
-
-Cámbialas antes de que otra persona pueda entrar a la app.
+Abre <http://localhost:8000/admin/>. Una instalación nueva no tiene cuentas, así que la primera visita te pide crear el administrador; hazlo justo después de instalar, antes de que otra persona pueda llegar a la app. Desde el panel, agrega a tus empleados y las cuentas de planificador: cada uno recibe una contraseña temporal, que se muestra una vez para que se la entregues, y elige la suya al iniciar sesión por primera vez. Luego abre <http://localhost:8000> y elige un rol.
 
 > [!IMPORTANT]
 > Configura tu zona horaria en `includes/config.php` (`APP_TIMEZONE`, un nombre IANA como `America/Mexico_City`) **antes de la primera marcación**. Cada registro conserva la zona horaria en que se tomó, así que cambiarla después mezcla zonas.
@@ -90,7 +82,7 @@ Cámbialas antes de que otra persona pueda entrar a la app.
 - **HTTPS:** los navegadores solo comparten la ubicación por HTTPS (o en `localhost`), así que una marcación por HTTP simple queda sin coordenadas.
 
 > [!NOTE]
-> **Si ya la tenías instalada antes de `public/`:** cambia la carpeta pública del servidor de la carpeta del proyecto a `public/`. `data/` y `uploads/` se quedan donde están, y nada cambia en la base de datos.
+> **Si ya la tenías instalada:** cambia la carpeta pública del servidor de la carpeta del proyecto a `public/`; `data/` y `uploads/` se quedan donde están. La base de datos se actualiza sola en la primera visita y conserva todos los registros. Las cuentas que todavía usen una contraseña que publicaba el README anterior (`Admin123*`, `password123`) deben elegir una nueva al iniciar sesión.
 
 ## Cómo funciona
 
@@ -108,9 +100,10 @@ public/          la carpeta pública, la única que sirve el servidor web
   empleado.php   panel del empleado
   photo.php      la foto de una marcación, para un administrador o el empleado que la tomó
   scheduler/     horarios semanales
-  admin/         panel, exportación CSV
+  admin/         configuración inicial, panel y cuentas, exportación CSV
+  password.php   elegir una contraseña nueva (la carpeta de cada rol tiene la suya)
   assets/        hoja de estilos y script
-includes/        configuración, base de datos (esquema y datos iniciales), funciones, traducciones
+includes/        configuración, base de datos (esquema y sus migraciones), funciones, traducciones
 data/, uploads/  base de datos y fotos, creadas al primer uso, fuera de la carpeta pública y de git
 tests/           prueba de humo y pruebas unitarias
 ```
@@ -121,7 +114,7 @@ tests/           prueba de humo y pruebas unitarias
 
 Lo que hace el código:
 
-- **Contraseñas:** con hash de `password_hash()` (bcrypt).
+- **Contraseñas:** con hash de `password_hash()` (bcrypt), de al menos 8 caracteres, y nunca una de las antiguas contraseñas publicadas. No se crea ninguna cuenta de fábrica: la página de configuración crea el primer administrador y luego se cierra. El administrador nunca escribe la contraseña de nadie: las cuentas nuevas y restablecidas reciben una temporal, que se muestra una vez y debe cambiarse al iniciar sesión por primera vez. Los correos se comparan sin distinguir mayúsculas.
 - **SQL:** toda consulta que recibe datos del usuario es una sentencia preparada de PDO.
 - **Salida:** escapada con `htmlspecialchars` a través de la función `e()`.
 - **Sesiones:** la cookie es `HttpOnly` y `SameSite=Lax`, y `Secure` con HTTPS. PHP rechaza los ID de sesión que no creó él, e iniciar sesión emite uno nuevo. Cerrar sesión termina solo ese rol.
@@ -130,7 +123,7 @@ Lo que hace el código:
 - **Exportación CSV:** un valor que empieza como fórmula (`=`, `+`, `-`, `@`) lleva un apóstrofo delante, así que un nombre preparado no se ejecuta en Excel ni en LibreOffice. Los números, como las longitudes negativas, se conservan.
 - **Fotos:** se revisa su tipo MIME real (`finfo`, no lo que dice el navegador), con límite de 5 MB, y se guardan con nombres aleatorios.
 
-Lo que todavía no hace: límite de intentos de login, reglas de contraseña y encabezados de seguridad como una Content Security Policy. Úsala en una red de confianza, o refuérzala antes de exponerla a internet.
+Lo que todavía no hace: límite de intentos de login y encabezados de seguridad como una Content Security Policy. Úsala en una red de confianza, o refuérzala antes de exponerla a internet.
 
 ## Exportación CSV
 
@@ -145,9 +138,10 @@ Todos los parámetros son opcionales y equivalen a los filtros del panel. Requie
 ```bash
 php tests/unit.php    # funciones puras, sin servidor
 php tests/smoke.php   # toda la app en una instalación nueva
+php tests/upgrade.php # una instalación hecha antes de las migraciones del esquema
 ```
 
-La prueba de humo copia la app a una carpeta temporal, así que nunca lee ni cambia tus propios `data/` y `uploads/`. Sirve la copia con el servidor integrado de PHP y recorre cada rol con las cuentas de ejemplo. Falla si un paso se rompe o si PHP registra cualquier advertencia o aviso. GitHub Actions ejecuta las dos, junto con `php -l` en cada archivo, en PHP 8.1 y 8.4 en cada pull request.
+La prueba de humo copia la app a una carpeta temporal, así que nunca lee ni cambia tus propios `data/` y `uploads/`. Sirve la copia con el servidor integrado de PHP y recorre cada rol con las cuentas de ejemplo. Falla si un paso se rompe o si PHP registra cualquier advertencia o aviso. GitHub Actions ejecuta las tres, junto con `php -l` en cada archivo, en PHP 8.1 y 8.4 en cada pull request.
 
 ## Licencia
 
