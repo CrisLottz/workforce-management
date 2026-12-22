@@ -242,6 +242,11 @@ $_translations = [
     'photo_size_limit'      => 'The photo exceeds the 5 MB limit.',
     'photo_format'          => 'Only JPG, PNG or WEBP images are allowed.',
     'photo_save_error'      => 'Could not save the photo.',
+
+    // ---- Security (CSRF) ---------------------------------------------------
+    'csrf_failed'           => 'This form expired or was sent from another site, so nothing was saved. Reload the form and try again.',
+    'request_too_large'     => 'What you sent is larger than the server accepts, so nothing was saved. Try a smaller photo.',
+    'reload_form'           => 'Reload the form',
 ],
 
 // =========================================================================
@@ -401,6 +406,11 @@ $_translations = [
     'photo_size_limit'      => 'La fotografía supera el límite de 5 MB.',
     'photo_format'          => 'Solo se permiten imágenes JPG, PNG o WEBP.',
     'photo_save_error'      => 'No se pudo guardar la fotografía.',
+
+    // ---- Security (CSRF) ---------------------------------------------------
+    'csrf_failed'           => 'Este formulario caducó o se envió desde otro sitio, así que no se guardó nada. Recarga el formulario e inténtalo de nuevo.',
+    'request_too_large'     => 'Lo que enviaste supera lo que acepta el servidor, así que no se guardó nada. Prueba con una foto más pequeña.',
+    'reload_form'           => 'Recargar el formulario',
 ],
 
 ];

@@ -157,6 +157,7 @@ if (!empty($_SESSION['employee_id'])) {
             <div class="card">
                 <h2 class="card-title"><?= t('employee_access') ?></h2>
                 <form method="post">
+                    <?= csrfField() ?>
                     <input type="hidden" name="action" value="login">
                     <div class="form-group">
                         <label for="email"><?= t('email') ?></label>
@@ -223,6 +224,7 @@ if (!empty($_SESSION['employee_id'])) {
         <div class="card">
             <h2 class="card-title"><?= t('record_attendance') ?></h2>
             <form method="post" enctype="multipart/form-data">
+                <?= csrfField() ?>
                 <div class="form-group">
                     <label for="photo"><?= t('photo_evidence') ?></label>
                     <input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" required>

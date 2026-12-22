@@ -51,6 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="alert alert-error"><?= e($error) ?></div>
         <?php endif; ?>
         <form method="post">
+            <?= csrfField() ?>
             <div class="form-group">
                 <label for="username"><?= t('username') ?></label>
                 <input type="text" name="username" id="username" required>

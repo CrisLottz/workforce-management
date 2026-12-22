@@ -35,18 +35,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
-// --- LÓGICA: ELIMINAR EMPLEADO ---
-if (isset($_GET['delete_emp'])) {
-    $id = (int) $_GET['delete_emp'];
-    $stmt = db()->prepare("DELETE FROM employees WHERE id = ?");
-    $stmt->execute([$id]);
-    header('Location: dashboard.php?deleted_emp=1');
+// Back to the dashboard after a delete, keeping the filters the admin was looking at.
+function redirectToDashboard(array $flag): never
+{
+    $filters = array_intersect_key($_GET, array_flip(['date', 'employee', 'type']));
+    header('Location: dashboard.php?' . http_build_query($filters + $flag));
     exit;
 }
 
+// Deletes are POST forms with the CSRF token (checked in functions.php), never GET links:
+// a link can be triggered by any page the admin visits, by an <img> tag or by a link prefetcher.
+$postAction = $_SERVER['REQUEST_METHOD'] === 'POST' ? ($_POST['action'] ?? '') : '';
+
+// --- LÓGICA: ELIMINAR EMPLEADO ---
+if ($postAction === 'delete_employee') {
+    $stmt = db()->prepare("DELETE FROM employees WHERE id = ?");
+    $stmt->execute([(int) ($_POST['id'] ?? 0)]);
+    redirectToDashboard(['deleted_emp' => 1]);
+}
+
 // --- LÓGICA: ELIMINAR REGISTRO DE ASISTENCIA ---
-if (isset($_GET['delete'])) {
-    $id = (int) $_GET['delete'];
+if ($postAction === 'delete_record') {
+    $id = (int) ($_POST['id'] ?? 0);
     $stmt = db()->prepare("SELECT photo_path FROM attendance_records WHERE id = ?");
     $stmt->execute([$id]);
     $record = $stmt->fetch();
@@ -58,8 +68,7 @@ if (isset($_GET['delete'])) {
         $deleteStmt = db()->prepare("DELETE FROM attendance_records WHERE id = ?");
         $deleteStmt->execute([$id]);
     }
-    header('Location: dashboard.php?deleted=1');
-    exit;
+    redirectToDashboard(['deleted' => 1]);
 }
 
 // Extraer datos para las vistas
@@ -138,6 +147,7 @@ $avgHours = $durationCount ? round(($totalMinutes / 60) / $durationCount, 1) . '
             <div>
                 <h3 style="margin-bottom: 1rem; font-size: 1rem;"><?= t('add_new_employee') ?></h3>
                 <form method="post">
+                    <?= csrfField() ?>
                     <input type="hidden" name="action" value="add_employee">
                     <div class="form-group">
                         <label><?= t('full_name') ?></label>
@@ -174,7 +184,12 @@ $avgHours = $durationCount ? round(($totalMinutes / 60) / $durationCount, 1) . '
                                         <td><strong><?= e($emp['full_name']) ?></strong></td>
                                         <td class="small"><?= e($emp['email']) ?></td>
                                         <td>
-                                            <a class="btn btn-danger small" href="?delete_emp=<?= (int)$emp['id'] ?>" data-confirm="<?= e(t('confirm_delete_employee')) ?>"><?= t('delete_btn') ?></a>
+                                            <form method="post" class="inline-form">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="action" value="delete_employee">
+                                                <input type="hidden" name="id" value="<?= (int)$emp['id'] ?>">
+                                                <button class="btn btn-danger small" type="submit" data-confirm="<?= e(t('confirm_delete_employee')) ?>"><?= t('delete_btn') ?></button>
+                                            </form>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -277,7 +292,14 @@ $avgHours = $durationCount ? round(($totalMinutes / 60) / $durationCount, 1) . '
                                 <?php endif; ?>
                             </td>
                             <td><a href="../<?= e($record['photo_path']) ?>" target="_blank"><img src="../<?= e($record['photo_path']) ?>" class="photo-thumb" alt="<?= t('photo') ?>"></a></td>
-                            <td><a class="btn btn-danger small" href="?delete=<?= (int)$record['id'] ?>" data-confirm="<?= e(t('confirm_delete_record')) ?>"><?= t('delete') ?></a></td>
+                            <td>
+                                <form method="post" class="inline-form">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="delete_record">
+                                    <input type="hidden" name="id" value="<?= (int)$record['id'] ?>">
+                                    <button class="btn btn-danger small" type="submit" data-confirm="<?= e(t('confirm_delete_record')) ?>"><?= t('delete') ?></button>
+                                </form>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>

@@ -20,6 +20,43 @@ function requireAdmin(): void
     }
 }
 
+// ---------------------------------------------------------------------------
+// CSRF protection (issue #11)
+// Every form carries the session's token in a hidden field, and every POST is checked against it
+// at the end of this file, so a form can't forget it and another site can't post as the user.
+// ---------------------------------------------------------------------------
+function csrfToken(): string
+{
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function csrfField(): string
+{
+    return '<input type="hidden" name="csrf_token" value="' . e(csrfToken()) . '">';
+}
+
+function rejectPostWithoutValidToken(): void
+{
+    $sent = $_POST['csrf_token'] ?? '';
+    if (is_string($sent) && $sent !== '' && hash_equals(csrfToken(), $sent)) {
+        return;
+    }
+
+    // A request bigger than PHP's post_max_size arrives with no fields at all, token included.
+    $tooLarge = empty($_POST) && empty($_FILES) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0;
+    http_response_code($tooLarge ? 413 : 400);
+    $message = $tooLarge ? t('request_too_large') : t('csrf_failed');
+    $back = strtok($_SERVER['REQUEST_URI'] ?? '/', '#');
+    echo '<!DOCTYPE html><html lang="' . e(currentLang()) . '"><head><meta charset="UTF-8">'
+        . '<meta name="viewport" content="width=device-width, initial-scale=1.0"><title>' . e(t('app_name')) . '</title></head>'
+        . '<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;color:#1e293b">'
+        . '<p>' . e($message) . '</p><p><a href="' . e($back) . '">' . e(t('reload_form')) . '</a></p></body></html>';
+    exit;
+}
+
 function appNow(): DateTime
 {
     return new DateTime('now', new DateTimeZone(APP_TIMEZONE));
@@ -141,4 +178,8 @@ function getSummaryByEmployee(array $records): array
     }
 
     return array_values($summary);
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    rejectPostWithoutValidToken();
 }
