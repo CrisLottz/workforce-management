@@ -293,6 +293,14 @@ $_translations = [
     'access_removed_label'  => 'access removed',
     'unlinked_history_label'=> 'history without an account',
     'employee_reactivated'  => 'Employee \'%s\' reactivated; their earlier records are theirs again.',
+
+    // ---- Daily summary -----------------------------------------------------
+    'open_since'            => 'Open since %s',
+    'unmatched_out_one'     => '1 clock-out without a clock-in',
+    'unmatched_out'         => '%d clock-outs without a clock-in',
+    'first_clock_in'        => 'First clock-in',
+    'last_clock_out'        => 'Last clock-out',
+    'time_worked'           => 'Time worked',
 ],
 
 // =========================================================================
@@ -505,6 +513,14 @@ $_translations = [
     'access_removed_label'  => 'acceso eliminado',
     'unlinked_history_label'=> 'historial sin cuenta',
     'employee_reactivated'  => 'Empleado \'%s\' reactivado; sus registros anteriores vuelven a ser suyos.',
+
+    // ---- Daily summary -----------------------------------------------------
+    'open_since'            => 'Abierto desde las %s',
+    'unmatched_out_one'     => '1 salida sin entrada',
+    'unmatched_out'         => '%d salidas sin entrada',
+    'first_clock_in'        => 'Primera entrada',
+    'last_clock_out'        => 'Última salida',
+    'time_worked'           => 'Tiempo trabajado',
 ],
 
 ];

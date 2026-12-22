@@ -52,7 +52,7 @@ Every screenshot uses fictitious people and placeholder photos.
 
 - **Clock in and out with evidence.** A photo is required (JPEG, PNG or WebP, up to 5 MB). The location comes from the browser, and every record stores the timezone it was taken in.
 - **Weekly shifts.** One grid per employee and week. Saving a day again updates it instead of adding a second shift.
-- **Daily summary.** For each employee: first clock-in, last clock-out and the time worked, with filters by date, employee and record type.
+- **Daily summary.** For each employee and day: the first clock-in, the last clock-out and the time worked. Each clock-in is paired with the next clock-out and the pairs are added, so breaks aren't counted. A shift belongs to the day it started, so a night shift is closed by the next morning's clock-out; a clock-out more than 16 hours later is taken as a missed punch. An open shift and a clock-out without a clock-in are flagged. *Average hours* is the average of those daily totals. The records can be filtered by date, employee and record type.
 - **CSV export** of the records that match the current filters.
 - **English and Spanish.** The language comes from `?lang=`, then the session, then the browser's `Accept-Language`, then English.
 - **Nothing to install but PHP.** There is no Composer, npm or build step. One SQLite file is the whole database. The tables are created on the first request, and an older database updates itself.

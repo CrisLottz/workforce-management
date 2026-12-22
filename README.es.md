@@ -52,7 +52,7 @@ Todas las capturas usan personas ficticias y fotos de relleno.
 
 - **Entrada y salida con evidencia.** La foto es obligatoria (JPEG, PNG o WebP, hasta 5 MB). La ubicación la da el navegador, y cada registro guarda la zona horaria en que se tomó.
 - **Turnos semanales.** Una cuadrícula por empleado y semana. Si se vuelve a guardar un día, se actualiza en vez de agregar un segundo turno.
-- **Resumen diario.** Para cada empleado: primera entrada, última salida y tiempo trabajado, con filtros por fecha, empleado y tipo de registro.
+- **Resumen diario.** Para cada empleado y día: la primera entrada, la última salida y el tiempo trabajado. Cada entrada se empareja con la salida siguiente y los pares se suman, así que los descansos no cuentan. Un turno pertenece al día en que empezó, así que un turno nocturno lo cierra la salida de la mañana siguiente; una salida más de 16 horas después se toma como una marcación olvidada. Se señalan los turnos abiertos y las salidas sin entrada. El *Promedio de horas* es el promedio de esos totales diarios. Los registros se pueden filtrar por fecha, empleado y tipo de registro.
 - **Exportación CSV** de los registros que coinciden con los filtros.
 - **Inglés y español.** El idioma sale de `?lang=`, luego de la sesión, luego del `Accept-Language` del navegador y, si no, inglés.
 - **Solo hace falta PHP.** No hay Composer, npm ni paso de build. Un archivo SQLite es toda la base de datos. Las tablas se crean en la primera visita, y una base anterior se actualiza sola.
