@@ -117,7 +117,7 @@ exit(runAgainstApp($root, fn (string $app) => createLegacyDatabase($app, $today)
     step('every migration ran once, and the data is still there', function () use ($app) {
         $pdo = new PDO("sqlite:$app/data/attendance.sqlite");
         $version = (int) $pdo->query('PRAGMA user_version')->fetchColumn();
-        if ($version < 4) {
+        if ($version < 5) {
             throw new Failure("user_version is $version after the upgrade");
         }
         $counts = [];

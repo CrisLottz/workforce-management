@@ -548,6 +548,47 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         $worker->get('/empleado.php')->expectText('± 450 m')->expectText('No location');
     });
 
+    step('with allowed places, a punch outside them is saved and flagged with its distance', function () use ($base, $admin, $photo, $app) {
+        $dashboard = '/admin/dashboard.php';
+        $add = fn (array $place) => $admin->post($dashboard, ['action' => 'add_place'] + $place);
+        $admin->get($dashboard)->expectText('No places yet, so punches aren');
+        $office = ['place_name' => 'Main <office>', 'place_coordinates' => '39.7392, -104.9903', 'place_radius' => '150'];
+        $add(['place_coordinates' => '139, 10'] + $office)->expectStatus(200)->expectText('valid coordinates')->expectText('value="Main &lt;office&gt;"');
+        $add(['place_radius' => '5'] + $office)->expectStatus(200)->expectText('between 20 and 50000');
+        $add(['place_name' => ' '] + $office)->expectStatus(200)->expectText('Give the place a name');
+        $add($office)->expectRedirect('dashboard.php');
+        $admin->get($dashboard)->expectText('Main &lt;office&gt;')->expectText('saved and flagged')->expectNoText('Main <office>');
+
+        $worker = new Client($base);
+        employeeSignIn($worker, 'punch.test@example.com', 'punch test passphrase')->expectRedirect('empleado.php');
+        $worker->get('/empleado.php')->expectText('data-require-location="0"');
+        $punch = function (string $type, string $latitude, string $accuracy) use ($worker, $photo): Response {
+            $worker->post('/empleado.php', ['record_type' => $type, 'latitude' => $latitude, 'longitude' => '-104.9903', 'accuracy' => $accuracy], $photo)->expectRedirect('empleado.php');
+            return $worker->get('/empleado.php');
+        };
+        $punch('salida', '39.7402', '10')->expectText('Clock-out recorded successfully.')->expectNoText('Outside');
+        $punch('entrada', '39.7592', '10')->expectText('outside the allowed places: 2.2 km from Main &lt;office&gt;')->expectText('Outside · 2.2 km');
+        $punch('salida', '', '')->expectNoText('It was marked as outside'); // no location: "No location", as before
+
+        $pdo = new PDO("sqlite:$app/data/attendance.sqlite");
+        $stored = $pdo->query("SELECT place_name, place_distance_m, outside_area FROM attendance_records ORDER BY id DESC LIMIT 3")->fetchAll(PDO::FETCH_NUM);
+        if ($stored !== [[null, null, null], ['Main <office>', 2224, 1], ['Main <office>', 111, 0]]) {
+            throw new Failure('stored wrongly: ' . json_encode($stored));
+        }
+        $admin->get("$dashboard?area=outside")->expectText('Outside · 2.2 km')->expectText('Showing 1–1 of 1 record');
+        $csv = $admin->get('/admin/export.php?area=outside')->body;
+        if (substr_count(trim($csv), "\n") !== 1 || !str_contains($csv, ',2224,outside') || !str_contains($csv, 'Timezone,Place,"Distance (m)",Area')) {
+            throw new Failure('the export of outside punches is wrong: ' . $csv);
+        }
+
+        // Deleting the place stops the checks and leaves what was recorded.
+        $id = (string) $pdo->query("SELECT id FROM places")->fetchColumn();
+        $admin->get($dashboard);
+        $admin->post($dashboard, ['action' => 'delete_place', 'id' => $id])->expectRedirect('dashboard.php');
+        $admin->get("$dashboard?area=outside")->expectText('No places yet, so punches aren')->expectText('Outside · 2.2 km');
+        $punch('entrada', '10', '10')->expectNoText('It was marked as outside');
+    });
+
     step('every page sends the security headers and runs no inline script', function () use ($base, $admin, $employee, $scheduler) {
         $pages = [
             [new Client($base), '/'], [new Client($base), '/empleado.php'], [new Client($base), '/admin/login.php'],

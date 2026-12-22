@@ -52,7 +52,8 @@ Every screenshot uses fictitious people and placeholder photos.
 
 - **Clock in and out with evidence.** A photo is required (JPEG, PNG or WebP, up to 5 MB). The location comes from the browser, and every record stores the timezone it was taken in. Only the punch that comes next is offered and accepted (a clock-out while a shift is open, a clock-in otherwise), so a double click, a refresh or a second tab can't record a punch twice.
 - **Weekly shifts.** One grid per employee and week. A working day needs a start and an end; an end before the start means the shift ends the next day, and no shift may last over 16 hours. A day left blank has no shift. The week is checked whole and saved whole, or not at all, and saving a day again updates it instead of adding a second shift.
-- **Daily summary.** For each employee and day: the first clock-in, the last clock-out and the time worked. Each clock-in is paired with the next clock-out and the pairs are added, so breaks aren't counted. A shift belongs to the day it started, so a night shift is closed by the next morning's clock-out; a clock-out more than 16 hours later is taken as a missed punch. An open shift and a clock-out without a clock-in are flagged. *Average hours* is the average of those daily totals. The records can be filtered by date, employee and record type.
+- **Daily summary.** For each employee and day: the first clock-in, the last clock-out and the time worked. Each clock-in is paired with the next clock-out and the pairs are added, so breaks aren't counted. A shift belongs to the day it started, so a night shift is closed by the next morning's clock-out; a clock-out more than 16 hours later is taken as a missed punch. An open shift and a clock-out without a clock-in are flagged. *Average hours* is the average of those daily totals. The records can be filtered by date, employee, record type and whether they were made outside the allowed places.
+- **Allowed places (optional).** Add the places where people may punch (coordinates and a radius) on the dashboard, and each new punch is compared with them. One made outside is saved and flagged with its distance from the nearest place; set `GEOFENCE_REFUSE` to refuse it instead. The result is stored with the punch, so moving or deleting a place later doesn't change earlier records.
 - **CSV export** of every record that matches the current filters, written row by row so a long history doesn't fill the server's memory. On screen, the records are shown 50 per page.
 - **English and Spanish.** The language comes from `?lang=`, then the session, then the browser's `Accept-Language`, then English.
 - **Nothing to install but PHP.** There is no Composer, npm or build step. One SQLite file is the whole database. The tables are created on the first request, and an older database updates itself.
@@ -125,6 +126,7 @@ What the code does:
 - **CSV export:** a value that starts like a formula (`=`, `+`, `-`, `@`) gets a leading apostrophe, so a crafted name can't run in Excel or LibreOffice. Numbers such as negative longitudes are kept.
 - **Photo uploads:** checked by their real MIME type (`finfo`, not the browser's claim), limited to 5 MB (or PHP's lower limit), and saved under random names.
 - **Location:** latitude, longitude and accuracy must be numbers in range, or the punch is saved without a location and flagged *No location*; an accuracy worse than `POOR_ACCURACY_METERS` (100 m) is flagged *Approximate*. Set `REQUIRE_LOCATION` to `true` in `includes/config.php` to refuse punches without a location.
+- **Allowed places:** the server measures the distance, not the browser. The location's accuracy counts in the employee's favour, but only up to `POOR_ACCURACY_METERS`, so a location that is kilometers off doesn't pass as being there. With `GEOFENCE_REFUSE` set to `true` in `includes/config.php`, a punch outside every place is refused (clock-outs too), and so is one without a location, or blocking it would skip the check.
 - **Headers:** every response sends a Content Security Policy that runs scripts only from `assets/` (no inline scripts or `onclick` attributes) and allows no framing (`frame-ancestors 'none'`, plus `X-Frame-Options: DENY`), with `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`. They are set in `includes/security.php`. Add `Strict-Transport-Security` in your web server once the site is only served over HTTPS.
 - **Errors:** only the app's own messages (a missing field, a refused photo) reach the page. Any other error, such as a database or disk failure, shows *Something went wrong* and is written to the server's error log with its details. Set `APP_DEBUG` to `true` in `includes/config.php` to see the details on the page while developing, never on a server others can reach.
 
@@ -134,10 +136,10 @@ What the code does:
 ## CSV export
 
 ```
-GET /admin/export.php?date=YYYY-MM-DD&employee=<employee id>&type=entrada|salida
+GET /admin/export.php?date=YYYY-MM-DD&employee=<employee id>&type=entrada|salida&area=outside
 ```
 
-All parameters are optional and match the dashboard's filters. `employee` is the id the dashboard's employee filter puts in its link (`name:<full name>` for older punches that belong to no account). It needs an administrator session. Columns: name, type, date, time, latitude, longitude, accuracy and timezone. The type is `entrada` (clock-in) or `salida` (clock-out) in every language, so exports made in English and in Spanish can be combined; the same values work in the `type` parameter.
+All parameters are optional and match the dashboard's filters. `employee` is the id the dashboard's employee filter puts in its link (`name:<full name>` for older punches that belong to no account). It needs an administrator session. Columns: name, type, date, time, latitude, longitude, accuracy, timezone, place, distance to it in meters and area. The place is the one the punch was in, or the nearest one, and the area is `inside`, `outside` or empty when nothing was checked. The type is `entrada` (clock-in) or `salida` (clock-out) in every language, so exports made in English and in Spanish can be combined; the same values work in the `type` parameter.
 
 ## Tests
 
@@ -145,9 +147,10 @@ All parameters are optional and match the dashboard's filters. `employee` is the
 php tests/unit.php    # pure helpers, no server
 php tests/smoke.php   # the whole app on a fresh install
 php tests/upgrade.php # an install made before the schema migrations
+php tests/settings.php # includes/config.php changed from its defaults
 ```
 
-The smoke test copies the app to a temporary folder, so it never reads or changes your own `data/` and `uploads/`. It serves the copy with PHP's built-in server and walks through each role with the seeded accounts. It fails on a broken step or on any PHP warning or notice. GitHub Actions runs all three, together with `php -l` on every file, on PHP 8.1 and 8.4 for each pull request.
+The smoke test copies the app to a temporary folder, so it never reads or changes your own `data/` and `uploads/`. It serves the copy with PHP's built-in server and walks through each role with the seeded accounts. It fails on a broken step or on any PHP warning or notice. GitHub Actions runs all four, together with `php -l` on every file, on PHP 8.1 and 8.4 for each pull request.
 
 ## License
 

@@ -53,6 +53,31 @@ document.addEventListener('change', function (event) {
     }
 });
 
+// A button marked data-fill-location="field id" puts the browser's location in that field, and says in the
+// element named by data-status how accurate it is: a computer without GPS can be kilometers off (issue #42).
+document.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-fill-location]');
+    if (!button) {
+        return;
+    }
+    var status = document.getElementById(button.getAttribute('data-status'));
+    if (!navigator.geolocation) {
+        status.textContent = button.getAttribute('data-geo-unsupported');
+        return;
+    }
+    status.textContent = button.getAttribute('data-geo-waiting');
+    button.disabled = true;
+    navigator.geolocation.getCurrentPosition(function (position) {
+        document.getElementById(button.getAttribute('data-fill-location')).value =
+            position.coords.latitude.toFixed(6) + ', ' + position.coords.longitude.toFixed(6);
+        status.textContent = button.getAttribute('data-geo-captured').replace('%d', Math.round(position.coords.accuracy));
+        button.disabled = false;
+    }, function (error) {
+        status.textContent = button.getAttribute('data-geo-error') + error.message;
+        button.disabled = false;
+    }, {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
+});
+
 // A field marked data-autosubmit sends its form as soon as it changes, like the scheduler's employee
 // and week pickers. It replaces onchange="this.form.submit()", which the Content Security Policy blocks.
 document.addEventListener('change', function (event) {

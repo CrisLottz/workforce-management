@@ -212,6 +212,9 @@ $_translations = [
     'csv_longitude'         => 'Longitude',
     'csv_accuracy'          => 'Accuracy',
     'csv_timezone'          => 'Timezone',
+    'csv_place'             => 'Place',
+    'csv_place_distance'    => 'Distance (m)',
+    'csv_area'              => 'Area',
 
     // ---- Scheduler Login -------------------------------------------------
     'scheduler_access'      => '📅 Scheduler Access',
@@ -321,6 +324,33 @@ $_translations = [
     // ---- Location ----------------------------------------------------------
     'location_required'     => 'Your location is required to clock in or out. Allow location access for this site, wait for "Location captured", and try again.',
     'location_approximate'  => 'Approximate',
+
+    // ---- Allowed places ----------------------------------------------------
+    'allowed_places'        => '📍 Allowed Places',
+    'places_none_mode'      => 'No places yet, so punches aren\'t checked. Add one to compare where each punch is made with where it should be.',
+    'places_flag_mode'      => 'A punch made outside every place is saved and flagged below with the distance.',
+    'places_refuse_mode'    => 'A punch made outside every place, or without a location, is refused.',
+    'place_name'            => 'Place',
+    'place_name_placeholder'=> 'E.g. Main office',
+    'place_name_invalid'    => 'Give the place a name of up to 60 characters.',
+    'place_coordinates'     => 'Coordinates',
+    'place_coordinates_hint'=> 'In Google Maps, right-click the place and click its coordinates to copy them.',
+    'place_coordinates_invalid'=> 'Those aren\'t valid coordinates. Write latitude and longitude like this: 39.7392, -104.9903',
+    'place_location_captured'=> 'Location captured, ± %d m. If that\'s a lot, copy the coordinates from Google Maps instead.',
+    'use_my_location'       => 'Use my current location',
+    'place_radius'          => 'Radius in meters',
+    'place_radius_invalid'  => 'The radius must be a whole number between %d and %d meters.',
+    'radius_col'            => 'Radius',
+    'add_place'             => 'Add place',
+    'no_places'             => 'No places yet.',
+    'place_added'           => 'Place \'%s\' added. It applies to the punches from now on.',
+    'place_deleted'         => 'Place deleted. Earlier punches keep the result they had.',
+    'confirm_delete_place'  => 'Delete the place %s? Earlier punches keep the result they had.',
+    'outside_area'          => 'Outside · %s',
+    'outside_filter'        => 'Outside the allowed places',
+    'distance_from_place'   => '%s from %s',
+    'outside_flagged'       => 'It was marked as outside the allowed places: %s from %s.',
+    'outside_refused'       => 'You\'re outside the allowed places: %s from %s. Nothing was saved. If you are there, turn on your phone\'s precise location, reload the page and try again.',
 
     // ---- Pagination --------------------------------------------------------
     'pagination_showing'    => 'Showing %1$d–%2$d of %3$s',
@@ -468,6 +498,9 @@ $_translations = [
     'csv_longitude'         => 'Longitud',
     'csv_accuracy'          => 'Exactitud',
     'csv_timezone'          => 'Zona Horaria',
+    'csv_place'             => 'Lugar',
+    'csv_place_distance'    => 'Distancia (m)',
+    'csv_area'              => 'Área',
 
     // ---- Scheduler Login -------------------------------------------------
     'scheduler_access'      => '📅 Acceso del planificador',
@@ -577,6 +610,33 @@ $_translations = [
     // ---- Location ----------------------------------------------------------
     'location_required'     => 'Se necesita tu ubicación para marcar. Permite el acceso a la ubicación para este sitio, espera a que diga "Ubicación capturada" e inténtalo de nuevo.',
     'location_approximate'  => 'Aproximada',
+
+    // ---- Lugares permitidos ------------------------------------------------
+    'allowed_places'        => '📍 Lugares permitidos',
+    'places_none_mode'      => 'Aún no hay lugares, así que las marcaciones no se revisan. Agrega uno para comparar dónde se hace cada marcación con dónde debería hacerse.',
+    'places_flag_mode'      => 'Una marcación hecha fuera de todos los lugares se guarda y se señala abajo con la distancia.',
+    'places_refuse_mode'    => 'Una marcación hecha fuera de todos los lugares, o sin ubicación, se rechaza.',
+    'place_name'            => 'Lugar',
+    'place_name_placeholder'=> 'Ej. Oficina principal',
+    'place_name_invalid'    => 'Ponle al lugar un nombre de hasta 60 caracteres.',
+    'place_coordinates'     => 'Coordenadas',
+    'place_coordinates_hint'=> 'En Google Maps, haz clic derecho en el lugar y luego clic en sus coordenadas para copiarlas.',
+    'place_coordinates_invalid'=> 'Esas coordenadas no son válidas. Escribe la latitud y la longitud así: 39.7392, -104.9903',
+    'place_location_captured'=> 'Ubicación capturada, ± %d m. Si es mucho, mejor copia las coordenadas de Google Maps.',
+    'use_my_location'       => 'Usar mi ubicación actual',
+    'place_radius'          => 'Radio en metros',
+    'place_radius_invalid'  => 'El radio debe ser un número entero entre %d y %d metros.',
+    'radius_col'            => 'Radio',
+    'add_place'             => 'Agregar lugar',
+    'no_places'             => 'Aún no hay lugares.',
+    'place_added'           => 'Lugar \'%s\' agregado. Se aplica a las marcaciones desde ahora.',
+    'place_deleted'         => 'Lugar eliminado. Las marcaciones anteriores conservan su resultado.',
+    'confirm_delete_place'  => '¿Eliminar el lugar %s? Las marcaciones anteriores conservan su resultado.',
+    'outside_area'          => 'Fuera · %s',
+    'outside_filter'        => 'Fuera de los lugares permitidos',
+    'distance_from_place'   => 'A %s de %s',
+    'outside_flagged'       => 'Quedó señalada como fuera de los lugares permitidos: a %s de %s.',
+    'outside_refused'       => 'Estás fuera de los lugares permitidos: a %s de %s. No se guardó nada. Si estás ahí, activa la ubicación precisa del teléfono, recarga la página e inténtalo de nuevo.',
 
     // ---- Pagination --------------------------------------------------------
     'pagination_showing'    => 'Mostrando %1$d–%2$d de %3$s',

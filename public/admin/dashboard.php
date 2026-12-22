@@ -9,10 +9,14 @@ $messageSched = null;        // shown in the Scheduler Accounts card
 $messageSchedType = 'success';
 $temporary = null;           // a new temporary password, shown once on this page and never stored as text
 
+// A place's radius in meters: under 20 no phone is precise enough, and over 50 km it checks nothing.
+const MIN_PLACE_RADIUS = 20;
+const MAX_PLACE_RADIUS = 50000;
+
 // Back to the dashboard after a delete, keeping the filters the admin was looking at.
 function redirectToDashboard(array $flag): never
 {
-    $filters = array_intersect_key($_GET, array_flip(['date', 'employee', 'type', 'page']));
+    $filters = array_intersect_key($_GET, array_flip(['date', 'employee', 'type', 'area', 'page']));
     header('Location: dashboard.php?' . http_build_query($filters + $flag));
     exit;
 }
@@ -120,6 +124,32 @@ if ($postAction === 'delete_employee') {
     redirectToDashboard(['deleted_emp' => 1]);
 }
 
+// --- Allowed places (issue #42) ---
+$messagePlace = null; // a refused place, shown in its card with what was typed
+if ($postAction === 'add_place') {
+    $placeName = trim((string) ($_POST['place_name'] ?? ''));
+    $coordinates = parseCoordinates((string) ($_POST['place_coordinates'] ?? ''));
+    $radius = filter_var($_POST['place_radius'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => MIN_PLACE_RADIUS, 'max_range' => MAX_PLACE_RADIUS]]);
+    if ($placeName === '' || mb_strlen($placeName) > 60) {
+        $messagePlace = t('place_name_invalid');
+    } elseif ($coordinates === null) {
+        $messagePlace = t('place_coordinates_invalid');
+    } elseif ($radius === false) {
+        $messagePlace = sprintf(t('place_radius_invalid'), MIN_PLACE_RADIUS, MAX_PLACE_RADIUS);
+    } else {
+        db()->prepare("INSERT INTO places (name, latitude, longitude, radius_m, created_at) VALUES (?, ?, ?, ?, ?)")
+            ->execute([$placeName, (float) $coordinates['latitude'], (float) $coordinates['longitude'], $radius, date('Y-m-d H:i:s')]);
+        flash(sprintf(t('place_added'), $placeName));
+        redirectToDashboard([]);
+    }
+}
+
+if ($postAction === 'delete_place') {
+    db()->prepare("DELETE FROM places WHERE id = ?")->execute([(int) ($_POST['id'] ?? 0)]);
+    flash(t('place_deleted'));
+    redirectToDashboard([]);
+}
+
 // --- LÓGICA: ELIMINAR REGISTRO DE ASISTENCIA ---
 if ($postAction === 'delete_record') {
     $id = (int) ($_POST['id'] ?? 0);
@@ -141,19 +171,21 @@ if ($postAction === 'delete_record') {
 $date = $_GET['date'] ?? appDate();
 $employee = $_GET['employee'] ?? '';
 $type = $_GET['type'] ?? '';
+$area = ($_GET['area'] ?? '') === 'outside' ? 'outside' : '';
 // Detailed records, one page at a time (issue #23); the counts come from SQL, not from the rows.
 const RECORDS_PER_PAGE = 50;
-$counts = countFilteredRecords($date, $employee, $type);
+$counts = countFilteredRecords($date, $employee, $type, $area);
 $pages = max(1, (int) ceil($counts['records'] / RECORDS_PER_PAGE));
 $page = min($pages, max(1, (int) ($_GET['page'] ?? 1)));
-$records = getFilteredRecords($date, $employee, $type, null, RECORDS_PER_PAGE, ($page - 1) * RECORDS_PER_PAGE);
-$pageLink = fn (int $to): string => 'dashboard.php?' . http_build_query(['date' => $date, 'employee' => $employee, 'type' => $type, 'page' => $to]);
+$records = getFilteredRecords($date, $employee, $type, null, RECORDS_PER_PAGE, ($page - 1) * RECORDS_PER_PAGE, $area);
+$pageLink = fn (int $to): string => 'dashboard.php?' . http_build_query(['date' => $date, 'employee' => $employee, 'type' => $type, 'area' => $area, 'page' => $to]);
 $employees = getEmployees();
 $summary = getDailySummary($date, $employee);
 
 // Extraer lista de empleados con acceso al sistema
 $dbEmployees = db()->query("SELECT id, full_name, email FROM employees WHERE active = 1 ORDER BY full_name ASC, email ASC")->fetchAll();
 $dbSchedulers = db()->query("SELECT id, email FROM scheduler_users ORDER BY email ASC")->fetchAll();
+$places = allowedPlaces();
 
 // Failed administrator sign-ins in the last 24 hours (issue #21), from any address.
 $failedAdmin = db()->prepare("SELECT COUNT(*) FROM login_failures WHERE role = 'admin' AND subject NOT LIKE 'password-change:%' AND failed_at > ?");
@@ -216,7 +248,7 @@ $avgHours = $worked ? round(array_sum($worked) / count($worked) / 60, 1) . 'h' :
     <div class="top-actions">
         <div class="hint"><?= t('timezone_notice') ?> (<strong><?= e(APP_TIMEZONE) ?></strong>).</div>
         <div class="actions">
-            <a class="btn btn-secondary" href="export.php?date=<?= urlencode($date) ?>&employee=<?= urlencode($employee) ?>&type=<?= urlencode($type) ?>"><?= t('export_csv') ?></a>
+            <a class="btn btn-secondary" href="export.php?date=<?= urlencode($date) ?>&employee=<?= urlencode($employee) ?>&type=<?= urlencode($type) ?>&area=<?= urlencode($area) ?>"><?= t('export_csv') ?></a>
             <a class="btn btn-primary" href="../index.php"><?= t('view_public_portal') ?></a>
         </div>
     </div>
@@ -346,6 +378,71 @@ $avgHours = $worked ? round(array_sum($worked) / count($worked) / 60, 1) . 'h' :
         </div>
     </div>
 
+    <div class="card card-accent">
+        <h2 class="card-title"><?= t('allowed_places') ?></h2>
+        <?php if ($messagePlace): ?>
+            <div class="alert alert-error"><?= e($messagePlace) ?></div>
+        <?php endif; ?>
+        <p class="hint places-mode"><?= t(!$places ? 'places_none_mode' : (GEOFENCE_REFUSE ? 'places_refuse_mode' : 'places_flag_mode')) ?></p>
+        <div class="grid-2">
+            <div>
+                <form method="post">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="add_place">
+                    <div class="form-group">
+                        <label for="place_name"><?= t('place_name') ?></label>
+                        <input type="text" name="place_name" id="place_name" required maxlength="60" placeholder="<?= e(t('place_name_placeholder')) ?>" value="<?= $messagePlace ? e((string) ($_POST['place_name'] ?? '')) : '' ?>">
+                    </div>
+                    <div class="form-group">
+                        <label for="place_coordinates"><?= t('place_coordinates') ?></label>
+                        <input type="text" name="place_coordinates" id="place_coordinates" required placeholder="39.7392, -104.9903" value="<?= $messagePlace ? e((string) ($_POST['place_coordinates'] ?? '')) : '' ?>">
+                        <div class="hint hint-below" id="place_location_status" role="status"><?= t('place_coordinates_hint') ?></div>
+                        <button class="btn btn-secondary small use-location" type="button" data-fill-location="place_coordinates" data-status="place_location_status"
+                            data-geo-waiting="<?= e(t('getting_location')) ?>" data-geo-captured="<?= e(t('place_location_captured')) ?>"
+                            data-geo-error="<?= e(t('geo_error')) ?>" data-geo-unsupported="<?= e(t('geo_unsupported')) ?>"><?= t('use_my_location') ?></button>
+                    </div>
+                    <div class="form-group">
+                        <label for="place_radius"><?= t('place_radius') ?></label>
+                        <input type="number" name="place_radius" id="place_radius" required min="<?= MIN_PLACE_RADIUS ?>" max="<?= MAX_PLACE_RADIUS ?>" value="<?= $messagePlace ? e((string) ($_POST['place_radius'] ?? '')) : '150' ?>">
+                    </div>
+                    <button class="btn btn-success btn-block" type="submit"><?= t('add_place') ?></button>
+                </form>
+            </div>
+            <div>
+                <div class="table-container places-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th><?= t('place_name') ?></th>
+                                <th><?= t('radius_col') ?></th>
+                                <th><?= t('action') ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (!$places): ?>
+                                <tr><td colspan="3" class="text-center"><?= t('no_places') ?></td></tr>
+                            <?php endif; ?>
+                            <?php foreach ($places as $place): ?>
+                                <tr>
+                                    <td><strong><?= e($place['name']) ?></strong><br><a class="small" href="<?= e(mapUrl((string) $place['latitude'], (string) $place['longitude'])) ?>" target="_blank" rel="noopener noreferrer"><?= e(t('view_map')) ?></a></td>
+                                    <td><?= e(formatDistance((int) $place['radius_m'])) ?></td>
+                                    <td class="row-actions">
+                                        <form method="post" class="inline-form">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="delete_place">
+                                            <input type="hidden" name="id" value="<?= (int) $place['id'] ?>">
+                                            <button class="btn btn-danger small" type="submit" data-confirm="<?= e(sprintf(t('confirm_delete_place'), $place['name'])) ?>"><?= t('delete_btn') ?></button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="stats-grid">
         <div class="stat-card"><div class="stat-number"><?= $totalEmployees ?></div><div class="stat-label"><?= t('total_filtered') ?></div></div>
         <div class="stat-card"><div class="stat-number"><?= $presentToday ?></div><div class="stat-label"><?= t('present_today') ?></div></div>
@@ -374,6 +471,13 @@ $avgHours = $worked ? round(array_sum($worked) / count($worked) / 60, 1) . 'h' :
                     <option value=""><?= t('all') ?></option>
                     <option value="entrada" <?= $type === 'entrada' ? 'selected' : '' ?>><?= t('clock_in') ?></option>
                     <option value="salida" <?= $type === 'salida' ? 'selected' : '' ?>><?= t('clock_out') ?></option>
+                </select>
+            </div>
+            <div>
+                <label for="area"><?= t('location') ?></label>
+                <select name="area" id="area">
+                    <option value=""><?= t('all') ?></option>
+                    <option value="outside" <?= $area === 'outside' ? 'selected' : '' ?>><?= t('outside_filter') ?></option>
                 </select>
             </div>
             <div>

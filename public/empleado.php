@@ -51,8 +51,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!in_array($recordType, ['entrada', 'salida'], true)) {
                 throw new UserFacingException(t('invalid_record_type'));
             }
-            if (REQUIRE_LOCATION && $location === null) {
+            if ($location === null && locationRequired()) {
                 throw new UserFacingException(t('location_required'));
+            }
+            // Against the allowed places (issue #42): flagged, or refused when the setting says so.
+            $area = $location === null ? null : checkPlaces($location, allowedPlaces(), POOR_ACCURACY_METERS);
+            if (GEOFENCE_REFUSE && $area !== null && $area['outside']) {
+                throw new UserFacingException(sprintf(t('outside_refused'), formatDistance($area['distance']), $area['place']));
             }
 
             db()->exec('BEGIN IMMEDIATE');
@@ -65,8 +70,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $stmt = db()->prepare("INSERT INTO attendance_records (
                 employee_id, full_name, record_type, record_date, record_time, recorded_at, timezone,
-                latitude, longitude, accuracy, photo_path, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                latitude, longitude, accuracy, photo_path, created_at, place_name, place_distance_m, outside_area
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
 
             $now = appNow();
             $stmt->execute([
@@ -81,12 +86,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $location['longitude'] ?? null,
                 $location['accuracy'] ?? null,
                 $photoPath,
-                $now->format('Y-m-d H:i:s')
+                $now->format('Y-m-d H:i:s'),
+                $area['place'] ?? null,
+                $area['distance'] ?? null,
+                $area === null ? null : (int) $area['outside'],
             ]);
             db()->exec('COMMIT');
 
             // Post/Redirect/Get: the message travels in the session, so a refresh only reloads the page.
-            flash($recordType === 'entrada' ? t('clock_in_success') : t('clock_out_success'));
+            $done = $recordType === 'entrada' ? t('clock_in_success') : t('clock_out_success');
+            if ($area !== null && $area['outside']) {
+                $done .= ' ' . sprintf(t('outside_flagged'), formatDistance($area['distance']), $area['place']);
+            }
+            flash($done);
             header('Location: empleado.php');
             exit;
         } catch (Throwable $e) {
@@ -120,6 +132,7 @@ $statusClass = '';
 $scheduleToday = null;
 $lateAlert = false;
 $hasPunchedIn = false;
+$needsLocation = $me !== null && locationRequired();
 
 if ($me !== null) {
     // 0. Only this employee's own punches: coworkers' photos and locations are for administrators (issue #14).
@@ -263,7 +276,7 @@ if ($me !== null) {
         <div class="card">
             <h2 class="card-title"><?= t('record_attendance') ?></h2>
             <form method="post" enctype="multipart/form-data" data-submit-once id="punch-form"
-                data-require-location="<?= REQUIRE_LOCATION ? '1' : '0' ?>"
+                data-require-location="<?= $needsLocation ? '1' : '0' ?>"
                 data-geo-captured="<?= e(t('geo_captured')) ?>" data-geo-error="<?= e(t('geo_error')) ?>"
                 data-geo-unsupported="<?= e(t('geo_unsupported')) ?>" data-geo-needed="<?= e(t('location_required')) ?>">
                 <?= csrfField() ?>
@@ -285,9 +298,9 @@ if ($me !== null) {
 
                 <div class="punch-actions">
                     <?php if ($nextPunch === 'entrada'): ?>
-                        <button class="btn btn-success btn-block" type="submit" <?= REQUIRE_LOCATION ? 'disabled' : '' ?>><?= t('btn_clock_in') ?></button>
+                        <button class="btn btn-success btn-block" type="submit" <?= $needsLocation ? 'disabled' : '' ?>><?= t('btn_clock_in') ?></button>
                     <?php else: ?>
-                        <button class="btn btn-danger btn-block" type="submit" <?= REQUIRE_LOCATION ? 'disabled' : '' ?>><?= t('btn_clock_out') ?></button>
+                        <button class="btn btn-danger btn-block" type="submit" <?= $needsLocation ? 'disabled' : '' ?>><?= t('btn_clock_out') ?></button>
                     <?php endif; ?>
                 </div>
             </form>
