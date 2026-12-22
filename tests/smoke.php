@@ -24,6 +24,9 @@ final class Client
     /** @var array<string,string> */
     private array $cookies = [];
 
+    /** The CSRF token of the last form this client loaded; post() sends it unless told otherwise. */
+    private string $token = '';
+
     public function __construct(private string $base) {}
 
     public function get(string $path): Response
@@ -37,6 +40,12 @@ final class Client
      */
     public function post(string $path, array $fields, array $files = []): Response
     {
+        if (!array_key_exists('csrf_token', $fields)) {
+            if ($this->token === '') {
+                throw new Failure("POST $path: load a form first, to get its token");
+            }
+            $fields = ['csrf_token' => $this->token] + $fields;
+        }
         if (!$files) {
             return $this->send('POST', $path, http_build_query($fields), 'application/x-www-form-urlencoded');
         }
@@ -81,6 +90,10 @@ final class Client
         $raw = function_exists('http_get_last_response_headers')
             ? (http_get_last_response_headers() ?? [])
             : ($http_response_header ?? []);
+
+        if (preg_match('/name="csrf_token" value="([0-9a-f]+)"/', $content, $token)) {
+            $this->token = $token[1];
+        }
 
         $status = (int) (explode(' ', $raw[0] ?? '')[1] ?? 0);
         $headers = [];
@@ -249,13 +262,16 @@ try {
     });
 
     step('an employee signs in', function () use ($employee) {
+        $employee->get('/empleado.php')->expectStatus(200);
         $employee->post('/empleado.php', ['action' => 'login', 'email' => 'john@example.com', 'password' => 'password123'])
             ->expectRedirect('empleado.php');
         $employee->get('/empleado.php')->expectStatus(200)->expectText('John Doe');
     });
 
     step('a wrong password is refused', function () use ($base) {
-        (new Client($base))->post('/empleado.php', ['action' => 'login', 'email' => 'john@example.com', 'password' => 'wrong'])
+        $guest = new Client($base);
+        $guest->get('/empleado.php');
+        $guest->post('/empleado.php', ['action' => 'login', 'email' => 'john@example.com', 'password' => 'wrong'])
             ->expectStatus(200)->expectText('Invalid credentials.');
     });
 
@@ -266,6 +282,7 @@ try {
     });
 
     step('the scheduler signs in and saves a shift', function () use ($scheduler) {
+        $scheduler->get('/scheduler/login.php')->expectStatus(200);
         $scheduler->post('/scheduler/login.php', ['email' => 'scheduler@example.com', 'password' => 'password123'])
             ->expectRedirect('index.php');
         $page = $scheduler->get('/scheduler/index.php')->expectStatus(200)->expectText('John Doe');
@@ -288,6 +305,7 @@ try {
     });
 
     step('the administrator signs in and sees the punch', function () use ($admin) {
+        $admin->get('/admin/login.php')->expectStatus(200);
         $admin->post('/admin/login.php', ['username' => 'admin', 'password' => 'Admin123*'])
             ->expectRedirect('dashboard.php');
         $admin->get('/admin/dashboard.php')->expectStatus(200)->expectText('John Doe');
@@ -309,6 +327,43 @@ try {
         if (!str_starts_with($csv->header('content-type'), 'text/csv')) {
             throw new Failure('the export is not text/csv');
         }
+    });
+
+    step('a POST without the form token, or with another one, changes nothing', function () use ($base) {
+        $guest = new Client($base);
+        $guest->get('/empleado.php');
+        $login = ['action' => 'login', 'email' => 'john@example.com', 'password' => 'password123'];
+        $guest->post('/empleado.php', ['csrf_token' => ''] + $login)->expectStatus(400)->expectText('This form expired');
+        $guest->post('/empleado.php', ['csrf_token' => str_repeat('0', 64)] + $login)->expectStatus(400);
+        $guest->get('/empleado.php')->expectText('name="password"');
+    });
+
+    step('deletes only happen as a POST with the token', function () use ($admin, $app) {
+        $page = $admin->get('/admin/dashboard.php')->expectStatus(200);
+        if (!preg_match('/jane@example\.com<\/td>.*?name="id" value="(\d+)"/s', $page->body, $jane)) {
+            throw new Failure('no delete form next to jane@example.com');
+        }
+        $admin->get("/admin/dashboard.php?delete_emp={$jane[1]}")->expectStatus(200);
+        $admin->get('/admin/dashboard.php')->expectText('jane@example.com');
+        $admin->post('/admin/dashboard.php?date=', ['action' => 'delete_employee', 'id' => $jane[1], 'csrf_token' => ''])->expectStatus(400);
+        $admin->get('/admin/dashboard.php')->expectText('jane@example.com');
+        $admin->post('/admin/dashboard.php', ['action' => 'delete_employee', 'id' => $jane[1]])->expectRedirect('dashboard.php');
+        $admin->get('/admin/dashboard.php')->expectNoText('jane@example.com');
+
+        if (!preg_match('/value="delete_record">\s*<input type="hidden" name="id" value="(\d+)"/', $page->body, $record)) {
+            throw new Failure('no delete form for the punch');
+        }
+        $photos = count(glob("$app/uploads/*"));
+        $admin->get("/admin/dashboard.php?delete={$record[1]}")->expectStatus(200);
+        if (count(glob("$app/uploads/*")) !== $photos) {
+            throw new Failure('a GET link deleted the punch photo');
+        }
+        $admin->post('/admin/dashboard.php?type=entrada', ['action' => 'delete_record', 'id' => $record[1]])
+            ->expectRedirect('dashboard.php');
+        if (count(glob("$app/uploads/*")) !== $photos - 1) {
+            throw new Failure('deleting the punch left its photo behind');
+        }
+        $admin->get('/admin/dashboard.php')->expectNoText('value="delete_record"');
     });
 
     step('pages that need a session send guests to their login', function () use ($base) {

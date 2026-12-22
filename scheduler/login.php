@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/lang.php';
 
 if (isset($_SESSION['scheduler_email'])) {
@@ -42,6 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <h2 style="text-align:center;">📅 <?= t('scheduler_access') ?></h2>
         <?php if ($error): ?><div class="alert alert-error"><?= htmlspecialchars($error) ?></div><?php endif; ?>
         <form method="post">
+            <?= csrfField() ?>
             <div class="form-group">
                 <label><?= t('email') ?></label>
                 <input type="email" name="email" required placeholder="scheduler@example.com">

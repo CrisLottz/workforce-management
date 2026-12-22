@@ -15,6 +15,7 @@ Versions are `MAJOR.MINOR.PATCH`, tagged `vX.Y.Z` on `main`. The first version w
 - **`LICENSE` file** (PR #9): the MIT license the badge already named.
 - **CI** (issue #26): every pull request and push to `main` lints each PHP file and runs `tests/smoke.php` on PHP 8.1 and 8.4. The smoke test copies the app to a temporary folder, signs in as each role, clocks in, saves a shift and exports the CSV, and fails on any PHP warning or notice. It found the scheduler starting the session twice, which is fixed.
 - **Deleting asks first in every language** (issue #12): in English, the apostrophe in *employee's* broke the confirmation's JavaScript, so *Delete* removed the employee without asking. The question now travels in an escaped `data-confirm` attribute, read by `assets/app.js`.
+- **CSRF protection, and deletes only by POST** (issue #11): every form carries a per-session token, and `includes/functions.php` refuses any POST without it, so no form can forget it. Deleting an employee or a punch is a confirmed POST form that keeps the dashboard's filters, so a link, an `<img>` on another site or a prefetcher can no longer delete anything. A request larger than PHP's `post_max_size` gets its own message instead of the token error.
 
 ## Before this changelog (03/2026 – 06/2026)
 

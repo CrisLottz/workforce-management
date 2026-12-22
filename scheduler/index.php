@@ -115,6 +115,7 @@ if ($selectedEmp) {
     <div class="card">
         <h2><?= sprintf(t('assign_schedules'), e($sunday)) ?></h2>
         <form method="post">
+            <?= csrfField() ?>
             <input type="hidden" name="action" value="save_schedule">
             <input type="hidden" name="employee_name" value="<?= e($selectedEmp) ?>">
             

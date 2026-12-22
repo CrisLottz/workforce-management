@@ -120,9 +120,10 @@ What the code does:
 - **Passwords:** hashed with `password_hash()` (bcrypt).
 - **SQL:** every query that takes user input is a PDO prepared statement.
 - **Output:** escaped with `htmlspecialchars` through the `e()` helper.
+- **Forms:** every form carries a per-session CSRF token, checked on the server before anything changes, and deletes are POST forms, never links.
 - **Photo uploads:** checked by their real MIME type (`finfo`, not the browser's claim), limited to 5 MB, and saved under random names.
 
-What it doesn't do yet: protect `data/` and `uploads/` (see above), CSRF tokens, login rate limiting, password rules and security headers such as a Content Security Policy. Treat it as an app for a trusted network, or harden it before exposing it to the internet.
+What it doesn't do yet: protect `data/` and `uploads/` (see above), login rate limiting, password rules and security headers such as a Content Security Policy. Treat it as an app for a trusted network, or harden it before exposing it to the internet.
 
 ## CSV export
 
