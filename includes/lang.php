@@ -331,6 +331,9 @@ $_translations = [
     // ---- Unexpected errors -------------------------------------------------
     'something_went_wrong'  => 'Something went wrong. Please try again, and tell your administrator if it keeps happening.',
     'try_again_link'        => 'Try again',
+
+    // ---- Scheduler ---------------------------------------------------------
+    'scheduler_badge'       => 'Scheduler: %s',
 ],
 
 // =========================================================================
@@ -581,6 +584,9 @@ $_translations = [
     // ---- Unexpected errors -------------------------------------------------
     'something_went_wrong'  => 'Algo salió mal. Inténtalo de nuevo, y avisa al administrador si sigue pasando.',
     'try_again_link'        => 'Intentar de nuevo',
+
+    // ---- Scheduler ---------------------------------------------------------
+    'scheduler_badge'       => 'Planificador: %s',
 ],
 
 ];

@@ -213,7 +213,7 @@ $avgHours = $worked ? round(array_sum($worked) / count($worked) / 60, 1) . 'h' :
         <div class="alert alert-success"><?= t('employee_access_deleted') ?></div>
     <?php endif; ?>
 
-    <div class="top-actions" style="margin-bottom:1rem;">
+    <div class="top-actions">
         <div class="hint"><?= t('timezone_notice') ?> (<strong><?= e(APP_TIMEZONE) ?></strong>).</div>
         <div class="actions">
             <a class="btn btn-secondary" href="export.php?date=<?= urlencode($date) ?>&employee=<?= urlencode($employee) ?>&type=<?= urlencode($type) ?>"><?= t('export_csv') ?></a>

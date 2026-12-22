@@ -568,7 +568,14 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
                 throw new Failure("$path: inline script left: $inline[0]");
             }
         }
-        $scheduler->get('/scheduler/index.php')->expectText('data-autosubmit')->expectText('assets/scheduler.js');
+        $scheduler->get('/scheduler/index.php')->expectText('data-autosubmit')->expectText('assets/scheduler.js')
+            ->expectText('Scheduler: scheduler@example.com')->expectNoText('<style>');
+        $scheduler->get('/scheduler/index.php?lang=es')->expectText('Planificador: scheduler@example.com');
+        $scheduler->get('/scheduler/index.php?lang=en');
+        foreach (['/', '/empleado.php'] as $path) {
+            (new Client($base))->get($path)->expectNoText('<style>');
+        }
+        $employee->get('/empleado.php')->expectNoText(' style="');
         $scheduler->get('/assets/scheduler.js')->expectStatus(200)->expectText('off-toggle');
     });
 
