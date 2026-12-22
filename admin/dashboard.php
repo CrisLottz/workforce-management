@@ -99,6 +99,7 @@ $avgHours = $durationCount ? round(($totalMinutes / 60) / $durationCount, 1) . '
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= t('admin_panel_title') ?></title>
     <link rel="stylesheet" href="../assets/style.css">
+    <script src="../assets/app.js" defer></script>
 </head>
 <body>
 <header>
@@ -173,7 +174,7 @@ $avgHours = $durationCount ? round(($totalMinutes / 60) / $durationCount, 1) . '
                                         <td><strong><?= e($emp['full_name']) ?></strong></td>
                                         <td class="small"><?= e($emp['email']) ?></td>
                                         <td>
-                                            <a class="btn btn-danger small" href="?delete_emp=<?= (int)$emp['id'] ?>" onclick="return confirm('<?= t('confirm_delete_employee') ?>')"><?= t('delete_btn') ?></a>
+                                            <a class="btn btn-danger small" href="?delete_emp=<?= (int)$emp['id'] ?>" data-confirm="<?= e(t('confirm_delete_employee')) ?>"><?= t('delete_btn') ?></a>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -276,7 +277,7 @@ $avgHours = $durationCount ? round(($totalMinutes / 60) / $durationCount, 1) . '
                                 <?php endif; ?>
                             </td>
                             <td><a href="../<?= e($record['photo_path']) ?>" target="_blank"><img src="../<?= e($record['photo_path']) ?>" class="photo-thumb" alt="<?= t('photo') ?>"></a></td>
-                            <td><a class="btn btn-danger small" href="?delete=<?= (int)$record['id'] ?>" onclick="return confirm('<?= t('confirm_delete_record') ?>')"><?= t('delete') ?></a></td>
+                            <td><a class="btn btn-danger small" href="?delete=<?= (int)$record['id'] ?>" data-confirm="<?= e(t('confirm_delete_record')) ?>"><?= t('delete') ?></a></td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>
