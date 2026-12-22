@@ -37,8 +37,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $messageType = 'error';
     } 
-    // B. LÓGICA DE REGISTRO (PUNCH)
+    // B. A punch (issue #16): only the one that comes next is accepted, under the write lock, so a
+    // double click, a refresh or a second tab can't record it twice.
     elseif (isset($_POST['record_type']) && $me !== null) {
+        $photoPath = null;
+        $locked = false;
         try {
             $fullName = $me['full_name'];
             $recordType = $_POST['record_type'] ?? '';
@@ -48,6 +51,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (!in_array($recordType, ['entrada', 'salida'], true)) {
                 throw new RuntimeException(t('invalid_record_type'));
+            }
+
+            db()->exec('BEGIN IMMEDIATE');
+            $locked = true;
+            if ($recordType !== expectedPunch(lastPunch((int) $me['id']))) {
+                throw new RuntimeException(t($recordType === 'entrada' ? 'already_clocked_in' : 'not_clocked_in'));
             }
 
             $photoPath = saveUploadedPhoto($_FILES['photo'] ?? []);
@@ -72,11 +81,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $photoPath,
                 $now->format('Y-m-d H:i:s')
             ]);
+            db()->exec('COMMIT');
 
-            $message = $recordType === 'entrada'
-                ? t('clock_in_success')
-                : t('clock_out_success');
+            // Post/Redirect/Get: the message travels in the session, so a refresh only reloads the page.
+            flash($recordType === 'entrada' ? t('clock_in_success') : t('clock_out_success'));
+            header('Location: empleado.php');
+            exit;
         } catch (Throwable $e) {
+            if ($locked) {
+                db()->exec('ROLLBACK');
+            }
+            if ($photoPath !== null && is_file(BASE_PATH . '/' . $photoPath)) {
+                @unlink(BASE_PATH . '/' . $photoPath); // saved, but the punch wasn't
+            }
             $message = $e->getMessage();
             $messageType = 'error';
         }
@@ -88,6 +105,7 @@ $todayRecords = [];
 
 // Determinar el último registro exclusivamente del usuario logueado
 $lastRecord = null;
+$nextPunch = 'entrada';
 $currentStatus = t('not_registered');
 $statusClass = '';
 
@@ -102,14 +120,16 @@ if ($me !== null) {
     $stmtMine->execute([$today, $me['id']]);
     $todayRecords = $stmtMine->fetchAll();
 
-    // 1. Obtener el estado actual (Entrada/Salida)
-    $stmtUser = db()->prepare("SELECT * FROM attendance_records WHERE record_date = ? AND employee_id = ? ORDER BY recorded_at DESC LIMIT 1");
-    $stmtUser->execute([$today, $me['id']]);
-    $lastRecord = $stmtUser->fetch();
-
-    if ($lastRecord) {
-        $currentStatus = $lastRecord['record_type'] === 'entrada' ? t('working') : t('out_of_office');
-        $statusClass = $lastRecord['record_type'] === 'entrada' ? 'success' : 'warning';
+    // 1. The current status comes from the latest punch of any day, so a night shift that started
+    // yesterday still shows as working, and only the punch that comes next is offered (issue #16).
+    $lastRecord = lastPunch((int) $me['id']);
+    $nextPunch = expectedPunch($lastRecord);
+    if ($nextPunch === 'salida') {
+        $currentStatus = t('working');
+        $statusClass = 'success';
+    } elseif ($lastRecord && $lastRecord['record_date'] === $today) {
+        $currentStatus = t('out_of_office');
+        $statusClass = 'warning';
     }
 
     // 2. Revisar si ya registró entrada el día de hoy (para la alerta)
@@ -140,6 +160,7 @@ if ($me !== null) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e(t('app_name')) ?></title>
     <link rel="stylesheet" href="assets/style.css">
+    <script src="assets/app.js" defer></script>
 </head>
 <body>
 <header>
@@ -228,14 +249,15 @@ if ($me !== null) {
             </div>
             <div class="status-card">
                 <div class="status-label"><?= t('your_last_record') ?></div>
-                <div class="status-value"><?= e($lastRecord['record_time'] ?? '--:--') ?></div>
+                <div class="status-value"><?= $lastRecord && $lastRecord['record_date'] !== $today ? e($lastRecord['record_date']) . ' ' : '' ?><?= e($lastRecord['record_time'] ?? '--:--') ?></div>
             </div>
         </div>
 
         <div class="card">
             <h2 class="card-title"><?= t('record_attendance') ?></h2>
-            <form method="post" enctype="multipart/form-data">
+            <form method="post" enctype="multipart/form-data" data-submit-once>
                 <?= csrfField() ?>
+                <input type="hidden" name="record_type" value="<?= e($nextPunch) ?>">
                 <div class="form-group">
                     <label for="photo"><?= t('photo_evidence') ?></label>
                     <input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" required>
@@ -250,9 +272,12 @@ if ($me !== null) {
                     <input type="hidden" name="accuracy" id="accuracy">
                 </div>
 
-                <div class="grid-2" style="margin-top:1rem;">
-                    <button class="btn btn-success" type="submit" name="record_type" value="entrada"><?= t('btn_clock_in') ?></button>
-                    <button class="btn btn-danger" type="submit" name="record_type" value="salida"><?= t('btn_clock_out') ?></button>
+                <div style="margin-top:1rem;">
+                    <?php if ($nextPunch === 'entrada'): ?>
+                        <button class="btn btn-success btn-block" type="submit"><?= t('btn_clock_in') ?></button>
+                    <?php else: ?>
+                        <button class="btn btn-danger btn-block" type="submit"><?= t('btn_clock_out') ?></button>
+                    <?php endif; ?>
                 </div>
             </form>
         </div>

@@ -107,6 +107,14 @@ same([60, '09:00:00'], (fn ($r) => [$r['minutes'], $r['first_in']])(dailySummary
     $punch('ana', 'entrada', '2026-03-02 10:00:00'), $punch('ana', 'salida', '2026-03-02 11:00:00')])[0]),
     'dailySummary: the latest clock-in is the one a clock-out closes');
 
+// nextPunchType(): a clock-out only while a clock-in is open, and not past the cap.
+$now = 1_800_000_000;
+same('entrada', nextPunchType(null, null, $now), 'nextPunchType: the first punch is a clock-in');
+same('salida', nextPunchType('entrada', $now - 3600, $now), 'nextPunchType: an open clock-in wants a clock-out');
+same('entrada', nextPunchType('salida', $now - 60, $now), 'nextPunchType: after a clock-out comes a clock-in');
+same('salida', nextPunchType('entrada', $now - 16 * 3600, $now), 'nextPunchType: a night shift 16 hours long is still open');
+same('entrada', nextPunchType('entrada', $now - 16 * 3600 - 60, $now), 'nextPunchType: a clock-in past the cap was a missed clock-out');
+
 if ($failures > 0) {
     echo "\n$failures unit check(s) failed.\n";
     exit(1);

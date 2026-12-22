@@ -8,3 +8,30 @@ document.addEventListener('click', function (event) {
         event.preventDefault();
     }
 });
+
+// A form marked data-submit-once is sent once: its submit buttons are disabled as it goes, so a double
+// click doesn't send it twice (the server refuses a repeated punch anyway, issue #16).
+document.addEventListener('submit', function (event) {
+    var form = event.target;
+    if (!form.hasAttribute('data-submit-once')) {
+        return;
+    }
+    if (form.getAttribute('data-sent') === '1') {
+        event.preventDefault();
+        return;
+    }
+    form.setAttribute('data-sent', '1');
+    form.querySelectorAll('button[type="submit"]').forEach(function (button) {
+        button.disabled = true;
+    });
+});
+
+// Coming back with the browser's Back button can restore the page with its buttons still disabled.
+window.addEventListener('pageshow', function () {
+    document.querySelectorAll('form[data-submit-once]').forEach(function (form) {
+        form.removeAttribute('data-sent');
+        form.querySelectorAll('button[type="submit"]').forEach(function (button) {
+            button.disabled = false;
+        });
+    });
+});
