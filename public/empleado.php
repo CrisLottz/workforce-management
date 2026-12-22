@@ -174,7 +174,7 @@ if ($me !== null) {
 <header>
     <div class="header-content">
         <div class="logo"><span>⏱️</span><span><?= e(t('app_name')) ?></span></div>
-        <div style="display:flex; gap:15px; align-items:center;">
+        <div class="header-tools">
             <div class="role-badge"><?= t('employee_mode') ?></div>
             <?= langSwitcher() ?>
         </div>
@@ -187,7 +187,7 @@ if ($me !== null) {
     <?php endif; ?>
 
     <?php if ($me === null): ?>
-        <div class="top-actions" style="margin-bottom:1rem;">
+        <div class="top-actions">
             <div class="hint"><?= t('identify_hint') ?></div>
             <a class="btn btn-primary" href="admin/login.php"><?= t('go_admin_panel') ?></a>
         </div>
@@ -212,7 +212,7 @@ if ($me !== null) {
         </div>
 
     <?php else: ?>
-        <div class="top-actions" style="margin-bottom:1rem;">
+        <div class="top-actions">
             <div class="hint"><?= t('logged_in_as') ?> <strong><?= e($me['full_name']) ?></strong> | <?= t('mandatory_timezone') ?> <strong><?= e(APP_TIMEZONE) ?></strong></div>
             <div class="actions">
                 <a class="btn btn-secondary" href="password.php"><?= t('change_password') ?></a>
@@ -226,15 +226,15 @@ if ($me !== null) {
             <div class="clock-date" id="date"><?= t('loading_date') ?></div>
         </div>
 
-        <div class="card" style="border: 1px solid #ddd; margin-bottom: 1rem; text-align: center; background: #fdfdfd; border-left: 4px solid var(--primary);">
-            <h3 style="margin-top:0; font-size: 1.1rem; color: #555;"><?= t('my_schedule_today') ?></h3>
+        <div class="card card-accent schedule-today">
+            <h3><?= t('my_schedule_today') ?></h3>
             
             <?php if (!$scheduleToday || (!$scheduleToday['is_off'] && (empty($scheduleToday['start_time']) || empty($scheduleToday['end_time'])))): ?>
-                <p style="color: gray; margin: 0;"><?= t('no_schedule_today') ?></p>
+                <p class="schedule-none"><?= t('no_schedule_today') ?></p>
             <?php elseif ($scheduleToday['is_off']): ?>
-                <p style="color: var(--primary); font-weight: bold; margin: 0; font-size: 1.2rem;"><?= t('day_off') ?></p>
+                <p class="schedule-off"><?= t('day_off') ?></p>
             <?php else: ?>
-                <p style="font-size: 1.3rem; font-weight: bold; margin: 5px 0;">
+                <p class="schedule-hours">
                     <?= e(formatClockTime($scheduleToday['start_time'])) ?> - <?= e(formatClockTime($scheduleToday['end_time'])) ?>
                     <?php if (isOvernightShift($scheduleToday['start_time'], $scheduleToday['end_time'])): ?>
                         <small title="<?= e(t('ends_next_day')) ?>">(+1)</small>
@@ -242,7 +242,7 @@ if ($me !== null) {
                 </p>
                 
                 <?php if ($lateAlert): ?>
-                    <div style="background-color: #fee2e2; color: #b91c1c; padding: 8px; border-radius: 4px; font-weight: bold; margin-top: 10px; border: 1px solid #f87171;">
+                    <div class="late-alert">
                         <?= t('late_alert') ?>
                     </div>
                 <?php endif; ?>
@@ -272,18 +272,18 @@ if ($me !== null) {
                     <label for="photo"><?= t('photo_evidence') ?></label>
                     <input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" required
                         data-max-bytes="<?= photoSizeLimit() ?>" data-too-large="<?= e(sprintf(t('photo_too_large'), formatMegabytes(photoSizeLimit()))) ?>">
-                    <div class="hint" style="margin-top:.5rem;"><?= t('photo_hint') ?> <?= e(sprintf(t('photo_limit_hint'), formatMegabytes(photoSizeLimit()))) ?></div>
+                    <div class="hint hint-below"><?= t('photo_hint') ?> <?= e(sprintf(t('photo_limit_hint'), formatMegabytes(photoSizeLimit()))) ?></div>
                 </div>
 
-                <div class="card" style="background:#f8fafc; margin-top:1rem;">
+                <div class="card location-card">
                     <strong><?= t('user_location') ?></strong>
-                    <p class="hint" id="location_status" style="margin-top:.35rem;"><?= t('getting_location') ?></p>
+                    <p class="hint location-status" id="location_status"><?= t('getting_location') ?></p>
                     <input type="hidden" name="latitude" id="latitude">
                     <input type="hidden" name="longitude" id="longitude">
                     <input type="hidden" name="accuracy" id="accuracy">
                 </div>
 
-                <div style="margin-top:1rem;">
+                <div class="punch-actions">
                     <?php if ($nextPunch === 'entrada'): ?>
                         <button class="btn btn-success btn-block" type="submit" <?= REQUIRE_LOCATION ? 'disabled' : '' ?>><?= t('btn_clock_in') ?></button>
                     <?php else: ?>
