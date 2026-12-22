@@ -62,7 +62,7 @@ Every screenshot uses fictitious people and placeholder photos.
 ```bash
 git clone https://github.com/CrisLottz/workforce-management.git
 cd workforce-management
-php -S localhost:8000
+php -S localhost:8000 -t public
 ```
 
 Open <http://localhost:8000> and choose a role. These accounts are created on the first request:
@@ -80,35 +80,39 @@ Change them before anyone else can reach the app.
 
 ### Running it on a server
 
+- **Document root:** point the web server at `public/`, the only folder it should serve. The database (`data/`), the photos (`uploads/`) and the code (`includes/`) stay outside it. Photos reach the browser through `public/photo.php`, which shows each one only to an administrator or to the employee who took it.
+  - **Nginx:** `root /path/to/workforce-management/public;`
+  - **Apache:** `DocumentRoot /path/to/workforce-management/public`
+  - **Shared hosting** where the document root can't change: put the contents of `public/` in `public_html/`, and `includes/` next to `public_html/`, one level up. The pages find `includes/` one level above themselves.
+  - **If the project root is served anyway**, the `.htaccess` files make Apache refuse everything outside `public/` (it needs `AllowOverride AuthConfig` or `All`), and the app answers under `/public/`.
 - **Requirements:** PHP 8.1 or later with the `pdo_sqlite`, `fileinfo` and `mbstring` extensions, behind Apache or Nginx.
 - **Writable folders:** the web server must be able to write to `data/` and `uploads/`; the app creates both.
 - **HTTPS:** browsers share the location only over HTTPS (or on `localhost`), so clock-ins over plain HTTP have no coordinates.
 
-> [!WARNING]
-> `data/attendance.sqlite` (the whole database) and `uploads/` (the photos) sit inside the web root, and nothing stops the web server from serving them ([#7](https://github.com/CrisLottz/workforce-management/issues/7)). Until that is fixed, deny both folders in your server:
-> - **Apache:** a `.htaccess` with `Require all denied` in `data/` and `uploads/`;
-> - **Nginx:** `location ~ ^/(data|uploads)/ { deny all; }`.
->
-> Admins then won't see the photo thumbnails, which load straight from `uploads/`.
+> [!NOTE]
+> **Upgrading an install from before `public/`:** move your document root from the project folder to `public/`. `data/` and `uploads/` stay where they are, and nothing in the database changes.
 
 ## How it works
 
 | Role | Page | Signs in against | Session key |
 |---|---|---|---|
 | Employee | `empleado.php` | `employees` | `employee_id` |
-| Scheduler | `scheduler/` | `scheduler_users` | `scheduler_email` |
+| Scheduler | `scheduler/` | `scheduler_users` | `scheduler_id` |
 | Administrator | `admin/` | `admin_users` | `admin_user_id` |
 
 Each role has its own session key, so one browser can be signed in as an administrator and as an employee in two tabs at once, and logging out of one leaves the other signed in.
 
 ```
-index.php        role picker
-empleado.php     employee panel
-scheduler/       weekly schedules
-admin/           dashboard, CSV export
+public/          the web root, the only folder the web server serves
+  index.php      role picker
+  empleado.php   employee panel
+  photo.php      a punch photo, for an administrator or the employee who took it
+  scheduler/     weekly schedules
+  admin/         dashboard, CSV export
+  assets/        stylesheet and script
 includes/        config, database (schema and seed data), helpers, translations
-assets/          stylesheet
-data/, uploads/  database and photos, created on first use, not in git
+data/, uploads/  database and photos, created on first use, outside the web root, not in git
+tests/           smoke test and unit checks
 ```
 
 **Why plain PHP and SQLite?** The target is cheap shared hosting (cPanel, a basic LAMP server), where a framework, Composer or a database server is often not an option. The trade-off is scale: SQLite suits a small team, not hundreds of employees punching at the same minute or several servers. Moving to MySQL or PostgreSQL means changing the PDO connection in `includes/db.php`.
@@ -122,9 +126,11 @@ What the code does:
 - **Output:** escaped with `htmlspecialchars` through the `e()` helper.
 - **Sessions:** the cookie is `HttpOnly` and `SameSite=Lax`, and `Secure` over HTTPS. PHP refuses session IDs it didn't create, and signing in issues a new one. Signing out ends only that role.
 - **Forms:** every form carries a per-session CSRF token, checked on the server before anything changes, and deletes are POST forms, never links.
+- **Private files:** the database, the photos and the code sit outside the web root, and each photo is shown only to an administrator or to the employee who took it.
+- **CSV export:** a value that starts like a formula (`=`, `+`, `-`, `@`) gets a leading apostrophe, so a crafted name can't run in Excel or LibreOffice. Numbers such as negative longitudes are kept.
 - **Photo uploads:** checked by their real MIME type (`finfo`, not the browser's claim), limited to 5 MB, and saved under random names.
 
-What it doesn't do yet: protect `data/` and `uploads/` (see above), login rate limiting, password rules and security headers such as a Content Security Policy. Treat it as an app for a trusted network, or harden it before exposing it to the internet.
+What it doesn't do yet: login rate limiting, password rules and security headers such as a Content Security Policy. Treat it as an app for a trusted network, or harden it before exposing it to the internet.
 
 ## CSV export
 
@@ -137,10 +143,11 @@ All parameters are optional and match the dashboard's filters. It needs an admin
 ## Tests
 
 ```bash
-php tests/smoke.php
+php tests/unit.php    # pure helpers, no server
+php tests/smoke.php   # the whole app on a fresh install
 ```
 
-The smoke test copies the app to a temporary folder, so it never reads or changes your own `data/` and `uploads/`. It serves the copy with PHP's built-in server and walks through each role with the seeded accounts. It fails on a broken step or on any PHP warning or notice. GitHub Actions runs it, together with `php -l` on every file, on PHP 8.1 and 8.4 for each pull request.
+The smoke test copies the app to a temporary folder, so it never reads or changes your own `data/` and `uploads/`. It serves the copy with PHP's built-in server and walks through each role with the seeded accounts. It fails on a broken step or on any PHP warning or notice. GitHub Actions runs both, together with `php -l` on every file, on PHP 8.1 and 8.4 for each pull request.
 
 ## License
 

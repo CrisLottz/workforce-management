@@ -32,5 +32,8 @@ jobs:
       - name: Lint every PHP file
         run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
 
+      - name: Unit checks
+        run: php tests/unit.php
+
       - name: Smoke test on a fresh install
         run: php tests/smoke.php
