@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $user = $stmt->fetch();
 
     if ($user && password_verify($password, $user['password_hash'])) {
-        $_SESSION['scheduler_email'] = $user['email'];
+        signIn('scheduler', ['scheduler_email' => $user['email']]);
         header('Location: index.php');
         exit;
     } else {

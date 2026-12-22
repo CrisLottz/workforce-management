@@ -7,6 +7,45 @@ function e(?string $value): string
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
+// ---------------------------------------------------------------------------
+// Signing in and out (issue #18)
+// The three roles share one PHP session, each under its own keys, so one browser can be signed in as
+// an employee and as an administrator at once. Signing in gets a fresh session ID, so an ID someone
+// planted before is worthless; signing out removes only that role's keys.
+// ---------------------------------------------------------------------------
+const ROLE_SESSION_KEYS = [
+    'employee' => ['employee_id', 'employee_name'],
+    'scheduler' => ['scheduler_email'],
+    'admin' => ['admin_user_id', 'admin_username'],
+];
+
+function signIn(string $role, array $values): void
+{
+    session_regenerate_id(true);
+    foreach (ROLE_SESSION_KEYS[$role] as $key) {
+        $_SESSION[$key] = $values[$key];
+    }
+}
+
+function signOut(string $role): void
+{
+    foreach (ROLE_SESSION_KEYS[$role] as $key) {
+        unset($_SESSION[$key]);
+    }
+
+    $anotherRoleLeft = false;
+    foreach (ROLE_SESSION_KEYS as $keys) {
+        foreach ($keys as $key) {
+            $anotherRoleLeft = $anotherRoleLeft || isset($_SESSION[$key]);
+        }
+    }
+    if (!$anotherRoleLeft) {
+        // Nobody is signed in any more: keep only the language, and start over with a new form token.
+        $_SESSION = array_intersect_key($_SESSION, ['lang' => true]);
+    }
+    session_regenerate_id(true);
+}
+
 function isAdminLoggedIn(): bool
 {
     return !empty($_SESSION['admin_user_id']);

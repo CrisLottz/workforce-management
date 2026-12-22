@@ -99,7 +99,7 @@ Cámbialas antes de que otra persona pueda entrar a la app.
 | Planificador | `scheduler/` | `scheduler_users` | `scheduler_email` |
 | Administrador | `admin/` | `admin_users` | `admin_user_id` |
 
-Cada rol tiene su propia clave de sesión, así que un mismo navegador puede tener abierta la sesión de administrador y la de empleado en dos pestañas a la vez.
+Cada rol tiene su propia clave de sesión, así que un mismo navegador puede tener abierta la sesión de administrador y la de empleado en dos pestañas a la vez, y cerrar una deja abierta la otra.
 
 ```
 index.php        selector de rol
@@ -120,6 +120,7 @@ Lo que hace el código:
 - **Contraseñas:** con hash de `password_hash()` (bcrypt).
 - **SQL:** toda consulta que recibe datos del usuario es una sentencia preparada de PDO.
 - **Salida:** escapada con `htmlspecialchars` a través de la función `e()`.
+- **Sesiones:** la cookie es `HttpOnly` y `SameSite=Lax`, y `Secure` con HTTPS. PHP rechaza los ID de sesión que no creó él, e iniciar sesión emite uno nuevo. Cerrar sesión termina solo ese rol.
 - **Formularios:** cada formulario lleva un token CSRF de la sesión, que el servidor revisa antes de cambiar nada, y los borrados son formularios POST, nunca enlaces.
 - **Fotos:** se revisa su tipo MIME real (`finfo`, no lo que dice el navegador), con límite de 5 MB, y se guardan con nombres aleatorios.
 
