@@ -430,11 +430,7 @@ $avgHours = $worked ? round(array_sum($worked) / count($worked) / 60, 1) . 'h' :
                             <td><?= e($record['record_date']) ?></td>
                             <td><?= e($record['record_time']) ?></td>
                             <td>
-                                <?php if ($record['latitude'] && $record['longitude']): ?>
-                                    <a href="https://maps.google.com/?q=<?= e($record['latitude']) ?>,<?= e($record['longitude']) ?>" target="_blank"><?= t('view_map') ?></a>
-                                <?php else: ?>
-                                    <span class="hint"><?= t('no_location') ?></span>
-                                <?php endif; ?>
+                                <?= locationCell($record) ?>
                             </td>
                             <td><a href="../photo.php?id=<?= (int)$record['id'] ?>" target="_blank"><img src="../photo.php?id=<?= (int)$record['id'] ?>" class="photo-thumb" alt="<?= t('photo') ?>"></a></td>
                             <td>

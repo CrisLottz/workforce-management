@@ -123,7 +123,11 @@ Lo que hace el código:
 - **Formularios:** cada formulario lleva un token CSRF de la sesión, que el servidor revisa antes de cambiar nada, y los borrados son formularios POST, nunca enlaces.
 - **Archivos privados:** la base de datos, las fotos y el código están fuera de la carpeta pública, y cada foto se muestra solo a un administrador o al empleado que la tomó.
 - **Exportación CSV:** un valor que empieza como fórmula (`=`, `+`, `-`, `@`) lleva un apóstrofo delante, así que un nombre preparado no se ejecuta en Excel ni en LibreOffice. Los números, como las longitudes negativas, se conservan.
-- **Fotos:** se revisa su tipo MIME real (`finfo`, no lo que dice el navegador), con límite de 5 MB, y se guardan con nombres aleatorios.
+- **Fotos:** se revisa su tipo MIME real (`finfo`, no lo que dice el navegador), con límite de 5 MB (o el de PHP si es menor), y se guardan con nombres aleatorios.
+- **Ubicación:** latitud, longitud y precisión deben ser números dentro de rango; si no, la marcación se guarda sin ubicación y se señala *Sin ubicación*. Una precisión peor que `POOR_ACCURACY_METERS` (100 m) se señala como *Aproximada*. Pon `REQUIRE_LOCATION` en `true` en `includes/config.php` para rechazar marcaciones sin ubicación.
+
+> [!WARNING]
+> **Las fotos y las ubicaciones son evidencia, no prueba.** La ubicación la informa el navegador, y una extensión o las herramientas de desarrollo pueden falsearla; `capture="environment"` solo sugiere la cámara, así que un empleado puede subir una foto vieja. Úsalas para detectar problemas, no como único control.
 
 Lo que todavía no hace: encabezados de seguridad como una Content Security Policy. Úsala en una red de confianza, o refuérzala antes de exponerla a internet.
 

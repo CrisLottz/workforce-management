@@ -318,6 +318,10 @@ $_translations = [
     'photo_too_large'       => 'The photo is larger than %s, the most this server accepts. Take it at a lower resolution, or ask your administrator to raise the limit.',
     'photo_partial'         => 'The photo didn\'t finish uploading. Check your connection and try again.',
     'photo_limit_hint'      => 'JPEG, PNG or WebP, up to %s.',
+
+    // ---- Location ----------------------------------------------------------
+    'location_required'     => 'Your location is required to clock in or out. Allow location access for this site, wait for "Location captured", and try again.',
+    'location_approximate'  => 'Approximate',
 ],
 
 // =========================================================================
@@ -555,6 +559,10 @@ $_translations = [
     'photo_too_large'       => 'La foto pesa más de %s, el máximo que acepta este servidor. Tómala con menos resolución, o pide al administrador que suba el límite.',
     'photo_partial'         => 'La foto no terminó de subirse. Revisa tu conexión e inténtalo de nuevo.',
     'photo_limit_hint'      => 'JPEG, PNG o WebP, hasta %s.',
+
+    // ---- Location ----------------------------------------------------------
+    'location_required'     => 'Se necesita tu ubicación para marcar. Permite el acceso a la ubicación para este sitio, espera a que diga "Ubicación capturada" e inténtalo de nuevo.',
+    'location_approximate'  => 'Aproximada',
 ],
 
 ];

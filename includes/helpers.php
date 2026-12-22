@@ -265,3 +265,28 @@ function uploadErrorKey(int $error): ?string
         default => 'photo_upload_error', // no temporary folder, can't write, an extension stopped it
     };
 }
+
+/**
+ * The browser's location as sent by the punch form (issue #17): latitude and longitude must be numbers
+ * in range, or the location is dropped (null). An accuracy that isn't a number ≥ 0 is dropped alone.
+ * Returns ['latitude' => string, 'longitude' => string, 'accuracy' => ?string] with plain decimal numbers.
+ */
+function cleanLocation(string $latitude, string $longitude, string $accuracy): ?array
+{
+    $number = static function (string $value, float $min, float $max): ?float {
+        $value = trim($value);
+        if (!is_numeric($value)) {
+            return null;
+        }
+        $float = (float) $value;
+        return is_finite($float) && $float >= $min && $float <= $max ? $float : null;
+    };
+    $lat = $number($latitude, -90, 90);
+    $lon = $number($longitude, -180, 180);
+    if ($lat === null || $lon === null) {
+        return null;
+    }
+    $acc = $number($accuracy, 0, PHP_FLOAT_MAX);
+    $plain = static fn (float $f, int $decimals): string => rtrim(rtrim(number_format($f, $decimals, '.', ''), '0'), '.');
+    return ['latitude' => $plain($lat, 7), 'longitude' => $plain($lon, 7), 'accuracy' => $acc === null ? null : $plain($acc, 1)];
+}

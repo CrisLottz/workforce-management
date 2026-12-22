@@ -476,6 +476,27 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         }
     });
 
+    step('a location must be numbers in range, and a missing or rough one is flagged', function () use ($base, $admin, $photo, $app) {
+        $worker = new Client($base);
+        employeeSignIn($worker, 'punch.test@example.com', 'punch test passphrase')->expectRedirect('empleado.php');
+        $worker->get('/empleado.php')->expectText('data-require-location="0"')->expectNoText('<script>');
+        $worker->post('/empleado.php', ['record_type' => 'entrada', 'latitude' => '95', 'longitude' => '-104.99', 'accuracy' => '10'], $photo)
+            ->expectRedirect('empleado.php');
+        $worker->post('/empleado.php', ['record_type' => 'salida', 'latitude' => '39.7392', 'longitude' => '-104.9903', 'accuracy' => 'far'], $photo)
+            ->expectRedirect('empleado.php');
+        $worker->post('/empleado.php', ['record_type' => 'entrada', 'latitude' => ' 39.74 ', 'longitude' => '-104.99', 'accuracy' => '450'], $photo)
+            ->expectRedirect('empleado.php');
+        $pdo = new PDO("sqlite:$app/data/attendance.sqlite");
+        $stored = $pdo->query("SELECT r.latitude, r.longitude, r.accuracy FROM attendance_records r JOIN employees e ON e.id = r.employee_id
+            WHERE e.email = 'punch.test@example.com' ORDER BY r.id DESC LIMIT 3")->fetchAll(PDO::FETCH_NUM);
+        if ($stored !== [['39.74', '-104.99', '450'], ['39.7392', '-104.9903', null], [null, null, null]]) {
+            throw new Failure('locations stored wrongly: ' . json_encode($stored));
+        }
+        $dashboard = $admin->get('/admin/dashboard.php?employee=' . optionValue($admin->get('/admin/dashboard.php'), 'Punch Test'));
+        $dashboard->expectText('± 450 m')->expectText('Approximate')->expectText('No location')->expectText('rel="noopener noreferrer"');
+        $worker->get('/empleado.php')->expectText('± 450 m')->expectText('No location');
+    });
+
     step('a reset gives a new temporary password and the old one stops working', function () use ($base, $admin, $scheduler) {
         $page = $admin->get('/admin/dashboard.php');
         if (!preg_match('/value="reset_scheduler_password">\s*<input type="hidden" name="id" value="(\d+)"/', $page->body, $id)) {

@@ -28,7 +28,8 @@ document.addEventListener('submit', function (event) {
 
 // Coming back with the browser's Back button can restore the page with its buttons still disabled.
 window.addEventListener('pageshow', function () {
-    document.querySelectorAll('form[data-submit-once]').forEach(function (form) {
+    // Only forms this script disabled: a button a page keeps disabled for its own reason stays so.
+    document.querySelectorAll('form[data-submit-once][data-sent]').forEach(function (form) {
         form.removeAttribute('data-sent');
         form.querySelectorAll('button[type="submit"]').forEach(function (button) {
             button.disabled = false;

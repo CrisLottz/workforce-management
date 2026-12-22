@@ -320,6 +320,24 @@ function appTime(): string
     return appNow()->format('H:i:s');
 }
 
+/** The location column of a punch, for the record tables: a map link and its accuracy, or a flag (issue #17). */
+function locationCell(array $record): string
+{
+    if ($record['latitude'] === null || $record['latitude'] === '' || $record['longitude'] === null || $record['longitude'] === '') {
+        return '<span class="badge badge-salida">' . e(t('no_location')) . '</span>';
+    }
+    $url = 'https://maps.google.com/?q=' . rawurlencode($record['latitude'] . ',' . $record['longitude']);
+    $html = '<a href="' . e($url) . '" target="_blank" rel="noopener noreferrer">' . e(t('view_map')) . '</a>';
+    if (is_numeric($record['accuracy'] ?? null)) {
+        $meters = (int) round((float) $record['accuracy']);
+        $html .= ' <span class="hint">± ' . $meters . ' m</span>';
+        if ($meters > POOR_ACCURACY_METERS) {
+            $html .= ' <span class="badge badge-salida">' . e(t('location_approximate')) . '</span>';
+        }
+    }
+    return $html;
+}
+
 /** An employee's latest punch, of any day, or null. */
 function lastPunch(int $employeeId): ?array
 {
