@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $user = $stmt->fetch();
 
     if ($user && password_verify($password, $user['password_hash'])) {
-        signIn('admin', ['admin_user_id' => $user['id'], 'admin_username' => $user['username']]);
+        signIn('admin', ['admin_user_id' => $user['id']]);
         header('Location: dashboard.php');
         exit;
     }

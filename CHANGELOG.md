@@ -22,6 +22,7 @@ Versions are `MAJOR.MINOR.PATCH`, tagged `vX.Y.Z` on `main`. The first version w
   - every sign-in gets a new session ID;
   - logging out of one role leaves the others signed in, as the README promised;
   - the session starts in one place, `config.php`.
+- **Deleted accounts lose their open sessions** (issue #13): a session now keeps only the account's id, and every request loads the account from the database. An employee deleted while signed in is signed out at their next request and can't clock in any more; admin and scheduler sessions work the same way. Names shown in the panels come from the database too.
 
 ## Before this changelog (03/2026 – 06/2026)
 

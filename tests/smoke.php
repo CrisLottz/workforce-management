@@ -376,6 +376,31 @@ try {
         $admin->get('/admin/dashboard.php')->expectNoText('value="delete_record"');
     });
 
+    step('an employee deleted while signed in is signed out at their next request', function () use ($base, $admin, $photo) {
+        $admin->get('/admin/dashboard.php');
+        $admin->post('/admin/dashboard.php', [
+            'action' => 'add_employee', 'emp_name' => 'Temp Worker',
+            'emp_email' => 'temp.worker@example.com', 'emp_password' => 'temporary-pass-1',
+        ])->expectStatus(200)->expectText('Temp Worker');
+
+        $temp = new Client($base);
+        $temp->get('/empleado.php');
+        $temp->post('/empleado.php', ['action' => 'login', 'email' => 'temp.worker@example.com', 'password' => 'temporary-pass-1'])
+            ->expectRedirect('empleado.php');
+        $temp->get('/empleado.php')->expectText('Temp Worker')->expectText('?logout=1');
+
+        $page = $admin->get('/admin/dashboard.php');
+        if (!preg_match('/temp\.worker@example\.com<\/td>.*?name="id" value="(\d+)"/s', $page->body, $id)) {
+            throw new Failure('no delete form next to temp.worker@example.com');
+        }
+        $admin->post('/admin/dashboard.php', ['action' => 'delete_employee', 'id' => $id[1]])->expectRedirect('dashboard.php');
+
+        $temp->post('/empleado.php', ['record_type' => 'entrada'], $photo)
+            ->expectStatus(200)->expectText('name="password"')->expectNoText('recorded successfully');
+        $temp->get('/empleado.php')->expectNoText('?logout=1');
+        $admin->get('/admin/dashboard.php')->expectNoText('Temp Worker');
+    });
+
     step('pages that need a session send guests to their login', function () use ($base) {
         $guest = new Client($base);
         $guest->get('/admin/dashboard.php')->expectRedirect('login.php');
