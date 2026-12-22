@@ -27,15 +27,15 @@ function newAccountEmail(string $table, string $email): string
 {
     $email = normalizeEmail($email);
     if ($email === '') {
-        throw new RuntimeException(t('all_fields_required'));
+        throw new UserFacingException(t('all_fields_required'));
     }
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        throw new RuntimeException(t('email_invalid'));
+        throw new UserFacingException(t('email_invalid'));
     }
     $check = db()->prepare("SELECT COUNT(*) FROM $table WHERE email = ? COLLATE NOCASE");
     $check->execute([$email]);
     if ($check->fetchColumn() > 0) {
-        throw new RuntimeException(t('email_already_exists'));
+        throw new UserFacingException(t('email_already_exists'));
     }
     return $email;
 }
@@ -45,7 +45,7 @@ if ($postAction === 'add_employee') {
     try {
         $name = trim($_POST['emp_name'] ?? '');
         if ($name === '') {
-            throw new RuntimeException(t('all_fields_required'));
+            throw new UserFacingException(t('all_fields_required'));
         }
         $password = temporaryPassword();
         // An email whose access was removed comes back as the same employee, with their history.
@@ -63,7 +63,7 @@ if ($postAction === 'add_employee') {
             $messageEmp = sprintf(t('employee_created'), $name);
         }
         $temporary = ['for' => $email, 'password' => $password];
-    } catch (RuntimeException $e) {
+    } catch (UserFacingException $e) { // anything else reaches showUnexpectedError()
         $messageEmp = $e->getMessage();
         $messageEmpType = 'error';
     }
@@ -88,7 +88,7 @@ if ($postAction === 'add_scheduler') {
             ->execute([$email, password_hash($password, PASSWORD_DEFAULT), date('Y-m-d H:i:s')]);
         $messageSched = sprintf(t('scheduler_created'), $email);
         $temporary = ['for' => $email, 'password' => $password];
-    } catch (RuntimeException $e) {
+    } catch (UserFacingException $e) { // anything else reaches showUnexpectedError()
         $messageSched = $e->getMessage();
         $messageSchedType = 'error';
     }

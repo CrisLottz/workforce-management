@@ -8,6 +8,13 @@ define('REQUIRE_LOCATION', false);
 // A location whose accuracy is worse than this many meters is flagged as approximate.
 define('POOR_ACCURACY_METERS', 100);
 
+// Error details (issue #24). With false, an unexpected error shows a generic message and its details go
+// only to the server's error log. Set it to true on a development machine to see them on the page too.
+// Never leave it on where others can reach the app: the details include SQL and server paths.
+define('APP_DEBUG', false);
+ini_set('display_errors', APP_DEBUG ? '1' : '0');
+ini_set('log_errors', '1');
+
 define('BASE_PATH', dirname(__DIR__));
 define('DATA_PATH', BASE_PATH . '/data');
 define('UPLOAD_PATH', BASE_PATH . '/uploads');

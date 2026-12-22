@@ -258,8 +258,10 @@ function choosePassword(Client $client, string $page, string $current, string $n
  * Copies the app to a temporary folder, lets $prepare($app) set it up (for example with an old
  * database), serves its public/ folder, runs $suite($base, $app) and removes everything afterwards.
  * Fails when a step fails or when PHP logged any warning, notice or deprecation. Returns the exit code.
+ * A suite that causes an error on purpose passes $expectedLog, a pattern the log must match; it still
+ * fails on PHP's own warnings, notices, deprecations and fatal errors.
  */
-function runAgainstApp(string $root, ?callable $prepare, callable $suite): int
+function runAgainstApp(string $root, ?callable $prepare, callable $suite, ?string $expectedLog = null): int
 {
     $work = sys_get_temp_dir() . '/wfm-test-' . bin2hex(random_bytes(4));
     $app = "$work/app";
@@ -296,10 +298,20 @@ function runAgainstApp(string $root, ?callable $prepare, callable $suite): int
 
         $suite($base, $app);
 
-        if (is_file($errorLog) && trim((string) file_get_contents($errorLog)) !== '') {
+        $log = is_file($errorLog) ? trim((string) file_get_contents($errorLog)) : '';
+        if ($expectedLog !== null) {
+            if (!preg_match($expectedLog, $log)) {
+                throw new Failure("the error log doesn't match $expectedLog");
+            }
+            if (preg_match('/PHP (Warning|Notice|Deprecated|Fatal error)/', $log)) {
+                throw new Failure('PHP logged warnings, notices or fatal errors besides the expected entry');
+            }
+            echo "ok   the error log holds the expected entry and nothing else from PHP\n";
+        } elseif ($log !== '') {
             throw new Failure('PHP logged warnings or notices');
+        } else {
+            echo "ok   PHP logged no warnings or notices\n";
         }
-        echo "ok   PHP logged no warnings or notices\n";
         echo "\nAll checks passed.\n";
     } catch (Failure $failure) {
         echo "FAIL {$failure->getMessage()}\n";

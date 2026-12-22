@@ -327,6 +327,10 @@ $_translations = [
     'pagination_showing'    => 'Showing %1$d–%2$d of %3$d records',
     'page_previous'         => '← Previous',
     'page_next'             => 'Next →',
+
+    // ---- Unexpected errors -------------------------------------------------
+    'something_went_wrong'  => 'Something went wrong. Please try again, and tell your administrator if it keeps happening.',
+    'try_again_link'        => 'Try again',
 ],
 
 // =========================================================================
@@ -573,6 +577,10 @@ $_translations = [
     'pagination_showing'    => 'Mostrando %1$d–%2$d de %3$d registros',
     'page_previous'         => '← Anterior',
     'page_next'             => 'Siguiente →',
+
+    // ---- Unexpected errors -------------------------------------------------
+    'something_went_wrong'  => 'Algo salió mal. Inténtalo de nuevo, y avisa al administrador si sigue pasando.',
+    'try_again_link'        => 'Intentar de nuevo',
 ],
 
 ];

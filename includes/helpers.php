@@ -290,3 +290,12 @@ function cleanLocation(string $latitude, string $longitude, string $accuracy): ?
     $plain = static fn (float $f, int $decimals): string => rtrim(rtrim(number_format($f, $decimals, '.', ''), '0'), '.');
     return ['latitude' => $plain($lat, 7), 'longitude' => $plain($lon, 7), 'accuracy' => $acc === null ? null : $plain($acc, 1)];
 }
+
+/**
+ * An error whose message was written for the person using the app, in their language: a validation
+ * problem such as a missing field or a refused photo (issue #24). Only these are shown as they are; any
+ * other exception is logged and the page shows a generic message instead.
+ */
+class UserFacingException extends RuntimeException
+{
+}
