@@ -144,3 +144,83 @@ function nextPunchType(?string $lastType, ?int $lastAt, int $now, int $maxShiftM
 {
     return $lastType === 'entrada' && $lastAt !== null && $now - $lastAt <= $maxShiftMinutes * 60 ? 'salida' : 'entrada';
 }
+
+/** A time as the forms send it ('HH:MM', or 'HH:MM:SS'), as 'HH:MM'; null if it isn't one. */
+function normalizeClockTime(string $time): ?string
+{
+    return preg_match('/^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$/', trim($time), $m) ? "$m[1]:$m[2]" : null;
+}
+
+/** 'HH:MM' on a 12-hour clock: '17:05' is '5:05 PM'. */
+function formatClockTime(string $time): string
+{
+    [$hour, $minute] = array_map('intval', explode(':', $time));
+    return sprintf('%d:%02d %s', ($hour % 12) ?: 12, $minute, $hour < 12 ? 'AM' : 'PM');
+}
+
+/** Whether a shift from $start to $end ('HH:MM') ends the next day. */
+function isOvernightShift(string $start, string $end): bool
+{
+    return $end < $start;
+}
+
+/** The days of the week (Sunday first) that holds $date ('YYYY-MM-DD'); null if $date isn't a real date. */
+function weekOf(string $date): ?array
+{
+    $day = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+    if (!$day || $day->format('Y-m-d') !== $date) {
+        return null;
+    }
+    $sunday = $day->modify('-' . $day->format('w') . ' days');
+    return array_map(static fn (int $i): string => $sunday->modify("+$i days")->format('Y-m-d'), range(0, 6));
+}
+
+/**
+ * Checks a week from the scheduler's form (issue #19): $week is weekOf() for the week shown, and
+ * $dates, $starts, $ends and $offs are the form's arrays, indexed 0 (Sunday) to 6.
+ *
+ * Returns [$days, $error]. $days maps each date of the week to ['off' => true], to a shift
+ * ['off' => false, 'start' => 'HH:MM', 'end' => 'HH:MM'], or to null for a day left blank (no shift).
+ * A shift that ends before it starts is overnight; no shift may last over $maxShiftMinutes. $error is
+ * null, or [translation key, date] for the first problem, and then nothing should be saved.
+ */
+function parseWeekSchedule(array $week, array $dates, array $starts, array $ends, array $offs, int $maxShiftMinutes = MAX_SHIFT_MINUTES): array
+{
+    $days = [];
+    foreach ($week as $i => $date) {
+        if (($dates[$i] ?? null) !== $date) {
+            return [[], ['schedule_wrong_week', $date]];
+        }
+        if (!empty($offs[$i])) {
+            $days[$date] = ['off' => true];
+            continue;
+        }
+        $start = trim((string) ($starts[$i] ?? ''));
+        $end = trim((string) ($ends[$i] ?? ''));
+        if ($start === '' && $end === '') {
+            $days[$date] = null;
+            continue;
+        }
+        if ($start === '' || $end === '') {
+            return [[], ['schedule_needs_both', $date]];
+        }
+        $start = normalizeClockTime($start);
+        $end = normalizeClockTime($end);
+        if ($start === null || $end === null) {
+            return [[], ['schedule_bad_time', $date]];
+        }
+        $minutes = static fn (string $t): int => (int) substr($t, 0, 2) * 60 + (int) substr($t, 3, 2);
+        $length = ($minutes($end) - $minutes($start) + 24 * 60) % (24 * 60);
+        if ($length === 0) {
+            return [[], ['schedule_zero_length', $date]];
+        }
+        if ($length > $maxShiftMinutes) {
+            return [[], ['schedule_too_long', $date]];
+        }
+        $days[$date] = ['off' => false, 'start' => $start, 'end' => $end];
+    }
+    if (count($dates) !== count($week)) {
+        return [[], ['schedule_wrong_week', $week[0]]];
+    }
+    return [$days, null];
+}

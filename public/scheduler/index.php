@@ -4,49 +4,59 @@ require_once __DIR__ . '/../../includes/functions.php';
 $scheduler = requireScheduler();
 
 $pdo = db();
-$message = '';
 
 // Active employees, for the picker and to check the one a save names (shifts belong to an id, issue #20).
 $employees = getEmployees(true);
 $employeesById = array_column($employees, null, 'id');
 
-// Procesar el guardado del horario semanal
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'save_schedule'
-    && isset($employeesById[(int) ($_POST['employee_id'] ?? 0)])) {
-    $empId = (int) $_POST['employee_id'];
-    $dates = $_POST['dates'] ?? [];
-    $starts = $_POST['starts'] ?? [];
-    $ends = $_POST['ends'] ?? [];
-    $offs = $_POST['offs'] ?? [];
-    $now = date('Y-m-d H:i:s');
-
-    // REPLACE INTO inserts, or updates the row with the same unique key (employee id + date).
-    $stmt = $pdo->prepare("REPLACE INTO schedules (employee_id, schedule_date, start_time, end_time, is_off, created_at) VALUES (?, ?, ?, ?, ?, ?)");
-
-    foreach ($dates as $i => $date) {
-        $isOff = isset($offs[$i]) ? 1 : 0;
-        $start = !empty($starts[$i]) ? $starts[$i] : null;
-        $end = !empty($ends[$i]) ? $ends[$i] : null;
-        
-        // Si está marcado como OFF, forzamos null en las horas
-        if ($isOff) {
-            $start = null;
-            $end = null;
-        }
-
-        $stmt->execute([$empId, $date, $start, $end, $isOff, $now]);
-    }
-    $message = sprintf(t('schedule_updated'), $employeesById[$empId]['label']);
+// The week shown: the one holding week_date, or today's when that isn't a real date (issue #19).
+$selectedDate = (string) ($_POST['week_date'] ?? $_GET['week_date'] ?? '');
+$week = weekOf($selectedDate);
+if ($week === null) {
+    $selectedDate = appDate();
+    $week = weekOf($selectedDate);
 }
-
-// Filtros de navegación
-$selectedDate = $_GET['week_date'] ?? appDate();
+$sunday = $week[0];
 $selectedEmp = (int) ($_POST['employee_id'] ?? $_GET['employee_id'] ?? 0);
+$error = null;
+$submitted = null; // a refused week, shown again as it was typed
 
-// Calcular el Domingo de la semana seleccionada
-$timestamp = strtotime($selectedDate);
-$dayOfWeek = date('w', $timestamp);
-$sunday = date('Y-m-d', strtotime("-$dayOfWeek days", $timestamp));
+// Save a week: checked whole, then saved whole in one transaction, or not at all (issue #19).
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_schedule') {
+    if (!isset($employeesById[$selectedEmp])) {
+        $error = t('schedule_unknown_employee');
+    } else {
+        [$days, $problem] = parseWeekSchedule($week, $_POST['dates'] ?? [], $_POST['starts'] ?? [], $_POST['ends'] ?? [], $_POST['offs'] ?? []);
+        if ($problem !== null) {
+            [$key, $date] = $problem;
+            $dayName = [t('day_sunday'), t('day_monday'), t('day_tuesday'), t('day_wednesday'), t('day_thursday'), t('day_friday'), t('day_saturday')][array_search($date, $week, true)];
+            $error = sprintf(t($key), "$dayName $date");
+            $submitted = $_POST;
+        } else {
+            $now = date('Y-m-d H:i:s');
+            $save = $pdo->prepare("REPLACE INTO schedules (employee_id, schedule_date, start_time, end_time, is_off, created_at) VALUES (?, ?, ?, ?, ?, ?)");
+            $clear = $pdo->prepare("DELETE FROM schedules WHERE employee_id = ? AND schedule_date = ?");
+            $pdo->exec('BEGIN IMMEDIATE');
+            try {
+                foreach ($days as $date => $day) {
+                    if ($day === null) {
+                        $clear->execute([$selectedEmp, $date]);
+                    } else {
+                        $save->execute([$selectedEmp, $date, $day['start'] ?? null, $day['end'] ?? null, $day['off'] ? 1 : 0, $now]);
+                    }
+                }
+                $pdo->exec('COMMIT');
+            } catch (Throwable $e) {
+                $pdo->exec('ROLLBACK');
+                throw $e;
+            }
+            // Post/Redirect/Get: a refresh reloads the week instead of saving it again.
+            flash(sprintf(t('schedule_updated'), $employeesById[$selectedEmp]['label']));
+            header('Location: index.php?' . http_build_query(['employee_id' => $selectedEmp, 'week_date' => $selectedDate]));
+            exit;
+        }
+    }
+}
 
 if (!isset($employeesById[$selectedEmp])) {
     $selectedEmp = (int) ($employees[0]['id'] ?? 0);
@@ -54,10 +64,14 @@ if (!isset($employeesById[$selectedEmp])) {
 
 // Cargar los horarios si ya existen en la base de datos para esa semana
 $existingSchedules = [];
-if ($selectedEmp) {
-    $saturday = date('Y-m-d', strtotime("$sunday +6 days"));
+if ($submitted !== null) {
+    foreach ($week as $i => $date) {
+        $existingSchedules[$date] = ['start_time' => (string) ($submitted['starts'][$i] ?? ''),
+            'end_time' => (string) ($submitted['ends'][$i] ?? ''), 'is_off' => !empty($submitted['offs'][$i]) ? 1 : 0];
+    }
+} elseif ($selectedEmp) {
     $stmtEx = $pdo->prepare("SELECT * FROM schedules WHERE employee_id = ? AND schedule_date BETWEEN ? AND ?");
-    $stmtEx->execute([$selectedEmp, $sunday, $saturday]);
+    $stmtEx->execute([$selectedEmp, $week[0], $week[6]]);
     foreach ($stmtEx->fetchAll() as $row) {
         $existingSchedules[$row['schedule_date']] = $row;
     }
@@ -91,7 +105,7 @@ if ($selectedEmp) {
 </header>
 <div class="container">
     <?= flashHtml() ?>
-    <?php if ($message): ?><div class="alert alert-success"><?= e($message) ?></div><?php endif; ?>
+    <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
 
     <div class="card" style="border-left: 4px solid var(--primary);">
         <h2><?= t('select_week_employee') ?></h2>
@@ -117,12 +131,13 @@ if ($selectedEmp) {
             <?= csrfField() ?>
             <input type="hidden" name="action" value="save_schedule">
             <input type="hidden" name="employee_id" value="<?= $selectedEmp ?>">
+            <input type="hidden" name="week_date" value="<?= e($selectedDate) ?>">
             
             <div class="schedule-grid">
                 <?php 
                 $days = [t('day_sunday'), t('day_monday'), t('day_tuesday'), t('day_wednesday'), t('day_thursday'), t('day_friday'), t('day_saturday')];
                 for ($i = 0; $i < 7; $i++): 
-                    $currentDate = date('Y-m-d', strtotime("$sunday +$i days"));
+                    $currentDate = $week[$i];
                     $data = $existingSchedules[$currentDate] ?? null;
                     $startVal = $data ? $data['start_time'] : '';
                     $endVal = $data ? $data['end_time'] : '';

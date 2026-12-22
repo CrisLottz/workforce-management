@@ -143,7 +143,7 @@ if ($me !== null) {
     $scheduleToday = $stmtSched->fetch();
 
     // 4. Calcular "Alerta Roja" si está tarde
-    if ($scheduleToday && !$scheduleToday['is_off'] && !empty($scheduleToday['start_time']) && !$hasPunchedIn) {
+    if ($scheduleToday && !$scheduleToday['is_off'] && !empty($scheduleToday['start_time']) && !empty($scheduleToday['end_time']) && !$hasPunchedIn) {
         $nowTime = appNow(); 
         $startTimeObj = new DateTime($today . ' ' . $scheduleToday['start_time'], new DateTimeZone(APP_TIMEZONE));
         
@@ -221,17 +221,16 @@ if ($me !== null) {
         <div class="card" style="border: 1px solid #ddd; margin-bottom: 1rem; text-align: center; background: #fdfdfd; border-left: 4px solid var(--primary);">
             <h3 style="margin-top:0; font-size: 1.1rem; color: #555;"><?= t('my_schedule_today') ?></h3>
             
-            <?php if (!$scheduleToday): ?>
+            <?php if (!$scheduleToday || (!$scheduleToday['is_off'] && (empty($scheduleToday['start_time']) || empty($scheduleToday['end_time'])))): ?>
                 <p style="color: gray; margin: 0;"><?= t('no_schedule_today') ?></p>
             <?php elseif ($scheduleToday['is_off']): ?>
                 <p style="color: var(--primary); font-weight: bold; margin: 0; font-size: 1.2rem;"><?= t('day_off') ?></p>
             <?php else: ?>
-                <?php 
-                    $start12h = date("g:i A", strtotime($scheduleToday['start_time']));
-                    $end12h = date("g:i A", strtotime($scheduleToday['end_time']));
-                ?>
                 <p style="font-size: 1.3rem; font-weight: bold; margin: 5px 0;">
-                    <?= e($start12h) ?> - <?= e($end12h) ?>
+                    <?= e(formatClockTime($scheduleToday['start_time'])) ?> - <?= e(formatClockTime($scheduleToday['end_time'])) ?>
+                    <?php if (isOvernightShift($scheduleToday['start_time'], $scheduleToday['end_time'])): ?>
+                        <small title="<?= e(t('ends_next_day')) ?>">(+1)</small>
+                    <?php endif; ?>
                 </p>
                 
                 <?php if ($lateAlert): ?>
