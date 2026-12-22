@@ -22,13 +22,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stmt->execute([$username]);
     $user = $stmt->fetch();
 
-    if (passwordMatches('admin', $user, $password)) {
+    $error = attemptSignIn('admin', mb_strtolower($username), $user, $password, t('invalid_user_pass'));
+    if ($error === null) {
         signIn('admin', ['admin_user_id' => $user['id']]);
         header('Location: dashboard.php');
         exit;
     }
-
-    $error = t('invalid_user_pass');
 }
 ?>
 <!DOCTYPE html>

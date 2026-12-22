@@ -32,7 +32,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stmt->execute([$account['id']]);
     $hash = (string) $stmt->fetchColumn();
 
-    if (!password_verify($current, $hash)) {
+    // Someone at an unattended, signed-in screen can't guess the current password at full speed either.
+    $throttle = 'password-change:' . $account['id'];
+    $wait = signInWaitSeconds($role, $throttle);
+    if ($wait > 0) {
+        $error = signInWaitMessage($wait);
+    } elseif (!password_verify($current, $hash)) {
+        recordSignInFailure($role, $throttle);
         $error = t('current_password_wrong');
     } elseif (($problem = passwordProblem($new, $confirmation)) !== null) {
         $error = sprintf(t($problem), PASSWORD_MIN_LENGTH);

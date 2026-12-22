@@ -136,6 +136,11 @@ $summary = getSummaryByEmployee($records);
 $dbEmployees = db()->query("SELECT id, full_name, email FROM employees ORDER BY full_name ASC")->fetchAll();
 $dbSchedulers = db()->query("SELECT id, email FROM scheduler_users ORDER BY email ASC")->fetchAll();
 
+// Failed administrator sign-ins in the last 24 hours (issue #21), from any address.
+$failedAdmin = db()->prepare("SELECT COUNT(*) FROM login_failures WHERE role = 'admin' AND subject NOT LIKE 'password-change:%' AND failed_at > ?");
+$failedAdmin->execute([time() - 24 * 3600]);
+$failedAdminSignIns = (int) $failedAdmin->fetchColumn();
+
 // Estadísticas
 $totalEmployees = count(array_unique(array_column($records, 'full_name')));
 $presentTodayStmt = db()->prepare("SELECT COUNT(DISTINCT full_name) FROM attendance_records WHERE record_date = ? AND record_type = 'entrada'");
@@ -178,6 +183,9 @@ $avgHours = $durationCount ? round(($totalMinutes / 60) / $durationCount, 1) . '
 </header>
 <div class="container">
     <?= flashHtml() ?>
+    <?php if ($failedAdminSignIns > 0): ?>
+        <div class="alert alert-warning"><?= e(sprintf(t($failedAdminSignIns === 1 ? 'failed_admin_signins_one' : 'failed_admin_signins'), $failedAdminSignIns)) ?></div>
+    <?php endif; ?>
     <?php if ($temporary): ?>
         <div class="alert alert-warning temp-password">
             <?= e(sprintf(t('temporary_password_for'), $temporary['for'])) ?>

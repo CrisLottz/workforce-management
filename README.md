@@ -117,13 +117,14 @@ What the code does:
 - **Passwords:** hashed with `password_hash()` (bcrypt), at least 8 characters, and never one of the old published defaults. No account is seeded: the setup page creates the first administrator and then closes. The administrator never types anyone's password: new and reset accounts get a temporary one, shown once, that must be replaced at the first sign-in. Emails are compared without regard to case.
 - **SQL:** every query that takes user input is a PDO prepared statement.
 - **Output:** escaped with `htmlspecialchars` through the `e()` helper.
+- **Sign-ins:** after 5 failed tries for one account, or 20 from one address, within 15 minutes, the form refuses further tries until the oldest leaves that window. Unknown accounts count too, and they get the same message and take as long as a wrong password, so neither reveals which accounts exist. The dashboard reports failed administrator sign-ins of the last 24 hours. Behind a reverse proxy every client shares the proxy's address, so raise `MAX_FAILURES_PER_IP` in `includes/functions.php` if that limit gets in the way.
 - **Sessions:** the cookie is `HttpOnly` and `SameSite=Lax`, and `Secure` over HTTPS. PHP refuses session IDs it didn't create, and signing in issues a new one. Signing out ends only that role.
 - **Forms:** every form carries a per-session CSRF token, checked on the server before anything changes, and deletes are POST forms, never links.
 - **Private files:** the database, the photos and the code sit outside the web root, and each photo is shown only to an administrator or to the employee who took it.
 - **CSV export:** a value that starts like a formula (`=`, `+`, `-`, `@`) gets a leading apostrophe, so a crafted name can't run in Excel or LibreOffice. Numbers such as negative longitudes are kept.
 - **Photo uploads:** checked by their real MIME type (`finfo`, not the browser's claim), limited to 5 MB, and saved under random names.
 
-What it doesn't do yet: login rate limiting and security headers such as a Content Security Policy. Treat it as an app for a trusted network, or harden it before exposing it to the internet.
+What it doesn't do yet: security headers such as a Content Security Policy. Treat it as an app for a trusted network, or harden it before exposing it to the internet.
 
 ## CSV export
 

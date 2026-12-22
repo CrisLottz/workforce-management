@@ -29,14 +29,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->execute([$email]);
         $emp = $stmt->fetch();
 
-        if (passwordMatches('employee', $emp, $password)) {
+        $message = attemptSignIn('employee', $email, $emp, $password, t('invalid_credentials'));
+        if ($message === null) {
             signIn('employee', ['employee_id' => $emp['id']]);
             header('Location: empleado.php');
             exit;
-        } else {
-            $message = t('invalid_credentials');
-            $messageType = 'error';
         }
+        $messageType = 'error';
     } 
     // B. LÓGICA DE REGISTRO (PUNCH)
     elseif (isset($_POST['record_type']) && $me !== null) {

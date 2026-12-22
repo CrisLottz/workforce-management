@@ -15,12 +15,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stmt->execute([$email]);
     $user = $stmt->fetch();
 
-    if (passwordMatches('scheduler', $user, $password)) {
+    $error = attemptSignIn('scheduler', $email, $user, $password, t('incorrect_credentials')) ?? '';
+    if ($error === '') {
         signIn('scheduler', ['scheduler_id' => $user['id']]);
         header('Location: index.php');
         exit;
-    } else {
-        $error = t('incorrect_credentials');
     }
 }
 ?>

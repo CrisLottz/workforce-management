@@ -290,6 +290,32 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         $scheduler->get('/scheduler/password.php')->expectRedirect('login.php');
     });
 
+    step('five wrong passwords hold that account back, and only that one', function () use ($base, $admin) {
+        $admin->get('/admin/dashboard.php');
+        $password = temporaryPasswordOn($admin->post('/admin/dashboard.php', [
+            'action' => 'add_employee', 'emp_name' => 'Lock Test', 'emp_email' => 'lock.test@example.com',
+        ]));
+        $guest = new Client($base);
+        for ($i = 1; $i <= 5; $i++) {
+            employeeSignIn($guest, 'lock.test@example.com', "wrong $i")->expectStatus(200)->expectText('Invalid credentials.');
+        }
+        employeeSignIn($guest, 'LOCK.test@example.com', $password)->expectStatus(200)
+            ->expectText('Too many failed attempts. Try again in 15 minutes.');
+        employeeSignIn(new Client($base), 'john@example.com', JOHN_PASSWORD)->expectRedirect('empleado.php');
+    });
+
+    step('failed administrator sign-ins are held back and reported', function () use ($base, $admin) {
+        $guest = new Client($base);
+        $guest->get('/admin/login.php');
+        for ($i = 1; $i <= 5; $i++) {
+            $guest->post('/admin/login.php', ['username' => 'nobody', 'password' => "guess $i"])
+                ->expectStatus(200)->expectText('Incorrect username or password.');
+        }
+        $guest->post('/admin/login.php', ['username' => 'Nobody', 'password' => 'guess 6'])
+            ->expectStatus(200)->expectText('Too many failed attempts');
+        $admin->get('/admin/dashboard.php')->expectText('5 failed administrator sign-ins in the last 24 hours');
+    });
+
     step('pages that need a session send guests to their login', function () use ($base) {
         $guest = new Client($base);
         $guest->get('/admin/dashboard.php')->expectRedirect('login.php');
@@ -339,5 +365,19 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         $both->get('/empleado.php')->expectStatus(200)->expectText('?logout=1');
         $both->get('/empleado.php?logout=1')->expectRedirect('empleado.php');
         $both->get('/empleado.php')->expectNoText('?logout=1')->expectText('name="password"');
+    });
+
+    step('twenty failures from one address hold the whole address back', function () use ($base) {
+        // Last on purpose: from here on, every sign-in from this test's address is refused.
+        $guest = new Client($base);
+        for ($i = 1; $i <= 25; $i++) {
+            if (str_contains(employeeSignIn($guest, "guess-$i@example.com", 'wrong')->body, 'Too many failed attempts')) {
+                break;
+            }
+        }
+        if ($i > 25) {
+            throw new Failure('25 failures from one address were never held back');
+        }
+        employeeSignIn(new Client($base), 'john@example.com', JOHN_PASSWORD)->expectStatus(200)->expectText('Too many failed attempts');
     });
 }));
