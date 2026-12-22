@@ -38,7 +38,7 @@
 
 <img src="docs/images/scheduler-es.png" alt="Panel del planificador: la semana de un empleado con sus horarios y días libres" width="100%">
 
-**Administrador**: crea y quita las cuentas de empleados y planificadores, restablece sus contraseñas, audita cada marcación con su foto y un enlace al mapa, y exporta a CSV los registros filtrados.
+**Administrador**: crea las cuentas de empleados y planificadores, les quita el acceso (el historial de un empleado se conserva, y agregar el mismo correo lo recupera), restablece sus contraseñas, audita cada marcación con su foto y un enlace al mapa, y exporta a CSV los registros filtrados.
 
 <img src="docs/images/admin-records-es.png" alt="Registros detallados: cada marcación con su tipo, fecha, hora, enlace al mapa y foto" width="100%">
 
@@ -129,10 +129,10 @@ Lo que todavía no hace: encabezados de seguridad como una Content Security Poli
 ## Exportación CSV
 
 ```
-GET /admin/export.php?date=AAAA-MM-DD&employee=<nombre completo>&type=entrada|salida
+GET /admin/export.php?date=AAAA-MM-DD&employee=<id del empleado>&type=entrada|salida
 ```
 
-Todos los parámetros son opcionales y equivalen a los filtros del panel. Requiere sesión de administrador. Columnas: nombre, tipo, fecha, hora, latitud, longitud, precisión y zona horaria.
+Todos los parámetros son opcionales y equivalen a los filtros del panel. `employee` es el id que el filtro de empleado del panel pone en su enlace (`name:<nombre completo>` para marcaciones antiguas que no pertenecen a ninguna cuenta). Requiere sesión de administrador. Columnas: nombre, tipo, fecha, hora, latitud, longitud, precisión y zona horaria.
 
 ## Pruebas
 

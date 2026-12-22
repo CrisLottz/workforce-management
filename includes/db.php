@@ -110,6 +110,37 @@ function schemaMigrations(): array
             "CREATE INDEX login_failures_subject ON login_failures (role, subject, failed_at)",
             "CREATE INDEX login_failures_ip ON login_failures (ip, failed_at)",
         ],
+        // 3 — issue #20: punches and shifts belong to an employee id, not to a name, so two people
+        // with the same name stay apart and a name can change. Removing an employee's access now
+        // deactivates them, so their history stays readable.
+        3 => [
+            "ALTER TABLE employees ADD COLUMN active INTEGER NOT NULL DEFAULT 1",
+            "ALTER TABLE attendance_records ADD COLUMN employee_id INTEGER REFERENCES employees(id)",
+            // A punch goes to the employee whose name it carries, when exactly one has that name.
+            // The rest (a deleted employee, or a name two people share) keep only the name.
+            "UPDATE attendance_records SET employee_id = (
+                SELECT e.id FROM employees e WHERE e.full_name = attendance_records.full_name
+            ) WHERE (SELECT COUNT(*) FROM employees e WHERE e.full_name = attendance_records.full_name) = 1",
+            "CREATE INDEX attendance_records_employee ON attendance_records (employee_id, recorded_at)",
+            // SQLite can't change a table's unique key in place, so schedules is rebuilt. A shift for a
+            // name no single employee has could never be shown, and is left out.
+            "CREATE TABLE schedules_by_id (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                employee_id INTEGER NOT NULL REFERENCES employees(id),
+                schedule_date TEXT NOT NULL,
+                start_time TEXT,
+                end_time TEXT,
+                is_off INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                UNIQUE(employee_id, schedule_date)
+            )",
+            "INSERT INTO schedules_by_id (employee_id, schedule_date, start_time, end_time, is_off, created_at)
+                SELECT e.id, s.schedule_date, s.start_time, s.end_time, s.is_off, s.created_at
+                FROM schedules s JOIN employees e ON e.full_name = s.employee_name
+                WHERE (SELECT COUNT(*) FROM employees e2 WHERE e2.full_name = s.employee_name) = 1",
+            "DROP TABLE schedules",
+            "ALTER TABLE schedules_by_id RENAME TO schedules",
+        ],
     ];
 }
 

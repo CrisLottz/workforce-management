@@ -3,13 +3,13 @@
 // The photos live in uploads/, outside the web root, so this page is the only way to reach them.
 require_once __DIR__ . '/../includes/functions.php';
 
-$stmt = db()->prepare("SELECT full_name, photo_path FROM attendance_records WHERE id = ?");
+$stmt = db()->prepare("SELECT employee_id, photo_path FROM attendance_records WHERE id = ?");
 $stmt->execute([(int) ($_GET['id'] ?? 0)]);
 $record = $stmt->fetch();
 
 $employee = currentEmployee();
 $mayView = $record && (currentAdmin() !== null
-    || ($employee !== null && $employee['full_name'] === $record['full_name']));
+    || ($employee !== null && (int) $record['employee_id'] === (int) $employee['id']));
 
 // basename(): whatever the database says, the file can only come from uploads/.
 $file = $record ? UPLOAD_PATH . '/' . basename((string) $record['photo_path']) : '';

@@ -38,6 +38,7 @@ Versions are `MAJOR.MINOR.PATCH`, tagged `vX.Y.Z` on `main`. The first version w
   - emails are stored in lower case and compared without regard to case.
 - **Schema migrations:** `includes/db.php` applies numbered schema changes once each, tracked in SQLite's `user_version`, so old and new databases end up the same. `tests/upgrade.php` checks an install made before them keeps its data.
 - **Password guessing is slowed down** (issue #21): after 5 failed sign-ins for one account, or 20 from one address, within 15 minutes, the three login forms and the password page refuse further tries until the oldest leaves the window. Unknown accounts count too and answer like a wrong password. Failures are kept for 30 days in a new `login_failures` table (migration 2), and the dashboard reports failed administrator sign-ins of the last 24 hours.
+- **Punches and shifts belong to an employee, not to a name** (issue #20): records and schedules reference `employees.id` (migration 3 links the existing ones by name, and leaves unlinked a name that no account or two accounts have). Two employees with the same name no longer share records, shifts, photos or the summary; pickers add the email to tell them apart. Removing an employee's access now deactivates them: their history stays under their name, their shifts from today on are dropped, and adding the same email again reactivates them with their history. The dashboard filter and the CSV export take an employee id.
 
 ## Before this changelog (03/2026 – 06/2026)
 

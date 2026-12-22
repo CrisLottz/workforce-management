@@ -43,6 +43,9 @@ function createLegacyDatabase(string $app, string $today): void
     $employee = $pdo->prepare("INSERT INTO employees (full_name, email, password_hash, created_at) VALUES (?, ?, ?, ?)");
     $employee->execute(['John Doe', 'john@example.com', password_hash('password123', PASSWORD_DEFAULT), $created]);
     $employee->execute(['Jane Doe', 'jane@example.com', password_hash('password123', PASSWORD_DEFAULT), $created]);
+    // Two people with one name: their punch and shift can't be told apart, so they stay unlinked.
+    $employee->execute(['Sam Lee', 'sam.one@example.com', password_hash('a long one', PASSWORD_DEFAULT), $created]);
+    $employee->execute(['Sam Lee', 'sam.two@example.com', password_hash('a long two', PASSWORD_DEFAULT), $created]);
     $pdo->prepare("INSERT INTO scheduler_users (email, password_hash, created_at) VALUES ('scheduler@example.com', ?, ?)")
         ->execute([password_hash('password123', PASSWORD_DEFAULT), $created]);
 
@@ -50,16 +53,25 @@ function createLegacyDatabase(string $app, string $today): void
         timezone, latitude, longitude, accuracy, photo_path, created_at)
         VALUES ('John Doe', 'entrada', ?, '08:02:00', ?, 'America/Denver', '39.7392', '-104.9903', '15',
         'uploads/photo_legacy.png', ?)")->execute([$today, "$today 08:02:00", "$today 08:02:00"]);
+    // A punch of an employee deleted before the upgrade (old versions deleted the row), and one of a Sam Lee.
+    foreach (['Former Worker' => '07:55:00', 'Sam Lee' => '09:10:00'] as $name => $time) {
+        $pdo->prepare("INSERT INTO attendance_records (full_name, record_type, record_date, record_time, recorded_at,
+            timezone, photo_path, created_at) VALUES (?, 'entrada', ?, ?, ?, 'America/Denver', 'uploads/photo_legacy.png', ?)")
+            ->execute([$name, $today, $time, "$today $time", "$today $time"]);
+    }
     $pdo->prepare("INSERT INTO schedules (employee_name, schedule_date, start_time, end_time, is_off, created_at)
         VALUES ('John Doe', ?, '08:00', '16:00', 0, ?)")->execute([$today, $created]);
+    $pdo->prepare("INSERT INTO schedules (employee_name, schedule_date, start_time, end_time, is_off, created_at)
+        VALUES ('Sam Lee', ?, '10:00', '18:00', 0, ?)")->execute([$today, $created]);
 }
 
 $root = dirname(__DIR__);
 $today = appToday($root);
 
-exit(runAgainstApp($root, fn (string $app) => createLegacyDatabase($app, $today), function (string $base, string $app): void {
-    step('the administrator on the default password must choose a new one', function () use ($base) {
-        $admin = new Client($base);
+exit(runAgainstApp($root, fn (string $app) => createLegacyDatabase($app, $today), function (string $base, string $app) use ($today): void {
+    $admin = new Client($base);
+
+    step('the administrator on the default password must choose a new one', function () use ($base, $admin) {
         $admin->get('/admin/login.php')->expectStatus(200)->expectText('name="username"');
         $admin->post('/admin/login.php', ['username' => 'admin', 'password' => 'Admin123*'])->expectRedirect('dashboard.php');
         $admin->get('/admin/dashboard.php')->expectRedirect('password.php');
@@ -88,18 +100,34 @@ exit(runAgainstApp($root, fn (string $app) => createLegacyDatabase($app, $today)
         $scheduler->get('/scheduler/index.php')->expectStatus(200)->expectText('Jane Doe');
     });
 
+    step('older punches belong to their employee, or stay by name when that is ambiguous', function () use ($admin, $today) {
+        $dashboard = $admin->get("/admin/dashboard.php?date=$today")->expectText('Former Worker — history without an account')
+            ->expectText('Sam Lee — history without an account')->expectText('Sam Lee (sam.one@example.com)');
+        $rows = fn (string $employee) => substr_count(
+            $admin->get("/admin/dashboard.php?date=$today&employee=" . urlencode($employee))->body, 'value="delete_record"');
+        preg_match('/<option value="(\d+)"[^>]*>John Doe<\/option>/', $dashboard->body, $john);
+        if (!$john || $rows($john[1]) !== 1 || $rows('name:Former Worker') !== 1 || $rows('name:Sam Lee') !== 1 || $rows('') !== 3) {
+            throw new Failure('the employee filter does not find the migrated punches');
+        }
+    });
+
     step('every migration ran once, and the data is still there', function () use ($app) {
         $pdo = new PDO("sqlite:$app/data/attendance.sqlite");
         $version = (int) $pdo->query('PRAGMA user_version')->fetchColumn();
-        if ($version < 1) {
+        if ($version < 3) {
             throw new Failure("user_version is $version after the upgrade");
         }
         $counts = [];
         foreach (['admin_users', 'employees', 'scheduler_users', 'attendance_records', 'schedules'] as $table) {
             $counts[$table] = (int) $pdo->query("SELECT COUNT(*) FROM $table")->fetchColumn();
         }
-        if ($counts !== ['admin_users' => 1, 'employees' => 2, 'scheduler_users' => 1, 'attendance_records' => 1, 'schedules' => 1]) {
+        // Sam Lee's shift is the only row left out: a shift needs one employee, and two have that name.
+        if ($counts !== ['admin_users' => 1, 'employees' => 4, 'scheduler_users' => 1, 'attendance_records' => 3, 'schedules' => 1]) {
             throw new Failure('rows changed in the upgrade: ' . json_encode($counts));
+        }
+        $linked = $pdo->query("SELECT full_name, employee_id IS NOT NULL FROM attendance_records ORDER BY full_name")->fetchAll(PDO::FETCH_KEY_PAIR);
+        if ($linked !== ['Former Worker' => 0, 'John Doe' => 1, 'Sam Lee' => 0]) {
+            throw new Failure('punches linked wrongly: ' . json_encode($linked));
         }
         $flagged = (int) $pdo->query("SELECT COUNT(*) FROM employees WHERE must_change_password = 1")->fetchColumn();
         if ($flagged !== 0) {

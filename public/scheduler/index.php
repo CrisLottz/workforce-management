@@ -6,17 +6,22 @@ $scheduler = requireScheduler();
 $pdo = db();
 $message = '';
 
+// Active employees, for the picker and to check the one a save names (shifts belong to an id, issue #20).
+$employees = getEmployees(true);
+$employeesById = array_column($employees, null, 'id');
+
 // Procesar el guardado del horario semanal
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'save_schedule') {
-    $empName = $_POST['employee_name'] ?? '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'save_schedule'
+    && isset($employeesById[(int) ($_POST['employee_id'] ?? 0)])) {
+    $empId = (int) $_POST['employee_id'];
     $dates = $_POST['dates'] ?? [];
     $starts = $_POST['starts'] ?? [];
     $ends = $_POST['ends'] ?? [];
     $offs = $_POST['offs'] ?? [];
     $now = date('Y-m-d H:i:s');
 
-    // Usamos REPLACE INTO para insertar o actualizar si ya existe la llave única (nombre + fecha)
-    $stmt = $pdo->prepare("REPLACE INTO schedules (employee_name, schedule_date, start_time, end_time, is_off, created_at) VALUES (?, ?, ?, ?, ?, ?)");
+    // REPLACE INTO inserts, or updates the row with the same unique key (employee id + date).
+    $stmt = $pdo->prepare("REPLACE INTO schedules (employee_id, schedule_date, start_time, end_time, is_off, created_at) VALUES (?, ?, ?, ?, ?, ?)");
 
     foreach ($dates as $i => $date) {
         $isOff = isset($offs[$i]) ? 1 : 0;
@@ -29,31 +34,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $end = null;
         }
 
-        $stmt->execute([$empName, $date, $start, $end, $isOff, $now]);
+        $stmt->execute([$empId, $date, $start, $end, $isOff, $now]);
     }
-    $message = sprintf(t('schedule_updated'), $empName);
+    $message = sprintf(t('schedule_updated'), $employeesById[$empId]['label']);
 }
 
 // Filtros de navegación
 $selectedDate = $_GET['week_date'] ?? appDate();
-$selectedEmp = $_GET['employee_name'] ?? '';
+$selectedEmp = (int) ($_POST['employee_id'] ?? $_GET['employee_id'] ?? 0);
 
 // Calcular el Domingo de la semana seleccionada
 $timestamp = strtotime($selectedDate);
 $dayOfWeek = date('w', $timestamp);
 $sunday = date('Y-m-d', strtotime("-$dayOfWeek days", $timestamp));
 
-// Obtener lista de empleados
-$employees = $pdo->query("SELECT full_name FROM employees ORDER BY full_name ASC")->fetchAll(PDO::FETCH_COLUMN);
-if (!$selectedEmp && count($employees) > 0) {
-    $selectedEmp = $employees[0];
+if (!isset($employeesById[$selectedEmp])) {
+    $selectedEmp = (int) ($employees[0]['id'] ?? 0);
 }
 
 // Cargar los horarios si ya existen en la base de datos para esa semana
 $existingSchedules = [];
 if ($selectedEmp) {
     $saturday = date('Y-m-d', strtotime("$sunday +6 days"));
-    $stmtEx = $pdo->prepare("SELECT * FROM schedules WHERE employee_name = ? AND schedule_date BETWEEN ? AND ?");
+    $stmtEx = $pdo->prepare("SELECT * FROM schedules WHERE employee_id = ? AND schedule_date BETWEEN ? AND ?");
     $stmtEx->execute([$selectedEmp, $sunday, $saturday]);
     foreach ($stmtEx->fetchAll() as $row) {
         $existingSchedules[$row['schedule_date']] = $row;
@@ -95,9 +98,9 @@ if ($selectedEmp) {
         <form method="get" class="filters" style="display: flex; gap: 15px; align-items: flex-end;">
             <div style="flex: 1;">
                 <label><?= t('employee') ?></label>
-                <select name="employee_name" onchange="this.form.submit()">
+                <select name="employee_id" onchange="this.form.submit()">
                     <?php foreach ($employees as $emp): ?>
-                        <option value="<?= e($emp) ?>" <?= $selectedEmp === $emp ? 'selected' : '' ?>><?= e($emp) ?></option>
+                        <option value="<?= (int) $emp['id'] ?>" <?= $selectedEmp === (int) $emp['id'] ? 'selected' : '' ?>><?= e($emp['label']) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -113,7 +116,7 @@ if ($selectedEmp) {
         <form method="post">
             <?= csrfField() ?>
             <input type="hidden" name="action" value="save_schedule">
-            <input type="hidden" name="employee_name" value="<?= e($selectedEmp) ?>">
+            <input type="hidden" name="employee_id" value="<?= $selectedEmp ?>">
             
             <div class="schedule-grid">
                 <?php 

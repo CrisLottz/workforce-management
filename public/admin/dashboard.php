@@ -47,11 +47,21 @@ if ($postAction === 'add_employee') {
         if ($name === '') {
             throw new RuntimeException(t('all_fields_required'));
         }
-        $email = newAccountEmail('employees', $_POST['emp_email'] ?? '');
         $password = temporaryPassword();
-        db()->prepare("INSERT INTO employees (full_name, email, password_hash, must_change_password, created_at) VALUES (?, ?, ?, 1, ?)")
-            ->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT), date('Y-m-d H:i:s')]);
-        $messageEmp = sprintf(t('employee_created'), $name);
+        // An email whose access was removed comes back as the same employee, with their history.
+        $removed = db()->prepare("SELECT id FROM employees WHERE email = ? COLLATE NOCASE AND active = 0");
+        $removed->execute([normalizeEmail($_POST['emp_email'] ?? '')]);
+        if ($removedId = $removed->fetchColumn()) {
+            db()->prepare("UPDATE employees SET full_name = ?, active = 1 WHERE id = ?")->execute([$name, $removedId]);
+            setAccountPassword('employee', (int) $removedId, $password, true);
+            $email = normalizeEmail($_POST['emp_email']);
+            $messageEmp = sprintf(t('employee_reactivated'), $name);
+        } else {
+            $email = newAccountEmail('employees', $_POST['emp_email'] ?? '');
+            db()->prepare("INSERT INTO employees (full_name, email, password_hash, must_change_password, created_at) VALUES (?, ?, ?, 1, ?)")
+                ->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT), date('Y-m-d H:i:s')]);
+            $messageEmp = sprintf(t('employee_created'), $name);
+        }
         $temporary = ['for' => $email, 'password' => $password];
     } catch (RuntimeException $e) {
         $messageEmp = $e->getMessage();
@@ -60,7 +70,7 @@ if ($postAction === 'add_employee') {
 }
 
 if ($postAction === 'reset_employee_password') {
-    $stmt = db()->prepare("SELECT id, full_name, email FROM employees WHERE id = ?");
+    $stmt = db()->prepare("SELECT id, full_name, email FROM employees WHERE id = ? AND active = 1");
     $stmt->execute([(int) ($_POST['id'] ?? 0)]);
     if ($emp = $stmt->fetch()) {
         $password = temporaryPassword();
@@ -100,10 +110,13 @@ if ($postAction === 'delete_scheduler') {
     redirectToDashboard(['deleted_scheduler' => 1]);
 }
 
-// --- LÓGICA: ELIMINAR EMPLEADO ---
+// --- Remove an employee's access (issue #20) ---
+// The employee is deactivated, not deleted: their punches keep pointing at them, so the history still
+// shows who they were, and adding the same email again brings them back. Their shifts from today on go.
 if ($postAction === 'delete_employee') {
-    $stmt = db()->prepare("DELETE FROM employees WHERE id = ?");
-    $stmt->execute([(int) ($_POST['id'] ?? 0)]);
+    $id = (int) ($_POST['id'] ?? 0);
+    db()->prepare("UPDATE employees SET active = 0 WHERE id = ?")->execute([$id]);
+    db()->prepare("DELETE FROM schedules WHERE employee_id = ? AND schedule_date >= ?")->execute([$id, appDate()]);
     redirectToDashboard(['deleted_emp' => 1]);
 }
 
@@ -133,7 +146,7 @@ $employees = getEmployees();
 $summary = getSummaryByEmployee($records);
 
 // Extraer lista de empleados con acceso al sistema
-$dbEmployees = db()->query("SELECT id, full_name, email FROM employees ORDER BY full_name ASC")->fetchAll();
+$dbEmployees = db()->query("SELECT id, full_name, email FROM employees WHERE active = 1 ORDER BY full_name ASC, email ASC")->fetchAll();
 $dbSchedulers = db()->query("SELECT id, email FROM scheduler_users ORDER BY email ASC")->fetchAll();
 
 // Failed administrator sign-ins in the last 24 hours (issue #21), from any address.
@@ -142,8 +155,8 @@ $failedAdmin->execute([time() - 24 * 3600]);
 $failedAdminSignIns = (int) $failedAdmin->fetchColumn();
 
 // Estadísticas
-$totalEmployees = count(array_unique(array_column($records, 'full_name')));
-$presentTodayStmt = db()->prepare("SELECT COUNT(DISTINCT full_name) FROM attendance_records WHERE record_date = ? AND record_type = 'entrada'");
+$totalEmployees = count(array_unique(array_map('recordOwnerKey', $records)));
+$presentTodayStmt = db()->prepare("SELECT COUNT(DISTINCT COALESCE('id:' || employee_id, 'name:' || full_name)) FROM attendance_records WHERE record_date = ? AND record_type = 'entrada'");
 $presentTodayStmt->execute([appDate()]);
 $presentToday = (int) $presentTodayStmt->fetchColumn();
 
@@ -354,7 +367,7 @@ $avgHours = $durationCount ? round(($totalMinutes / 60) / $durationCount, 1) . '
                 <select name="employee" id="employee">
                     <option value=""><?= t('all') ?></option>
                     <?php foreach ($employees as $emp): ?>
-                        <option value="<?= e($emp) ?>" <?= $employee === $emp ? 'selected' : '' ?>><?= e($emp) ?></option>
+                        <option value="<?= e($emp['value']) ?>" <?= $employee === $emp['value'] ? 'selected' : '' ?>><?= e($emp['label']) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>

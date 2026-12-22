@@ -288,6 +288,11 @@ $_translations = [
     'too_many_attempts_one' => 'Too many failed attempts. Try again in a minute.',
     'failed_admin_signins'  => '⚠️ %d failed administrator sign-ins in the last 24 hours.',
     'failed_admin_signins_one'=> '⚠️ 1 failed administrator sign-in in the last 24 hours.',
+
+    // ---- Employees by id ---------------------------------------------------
+    'access_removed_label'  => 'access removed',
+    'unlinked_history_label'=> 'history without an account',
+    'employee_reactivated'  => 'Employee \'%s\' reactivated; their earlier records are theirs again.',
 ],
 
 // =========================================================================
@@ -495,6 +500,11 @@ $_translations = [
     'too_many_attempts_one' => 'Demasiados intentos fallidos. Vuelve a intentarlo en un minuto.',
     'failed_admin_signins'  => '⚠️ %d intentos fallidos de entrar como administrador en las últimas 24 horas.',
     'failed_admin_signins_one'=> '⚠️ 1 intento fallido de entrar como administrador en las últimas 24 horas.',
+
+    // ---- Employees by id ---------------------------------------------------
+    'access_removed_label'  => 'acceso eliminado',
+    'unlinked_history_label'=> 'historial sin cuenta',
+    'employee_reactivated'  => 'Empleado \'%s\' reactivado; sus registros anteriores vuelven a ser suyos.',
 ],
 
 ];

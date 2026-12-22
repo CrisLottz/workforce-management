@@ -20,6 +20,15 @@ const JANE_PASSWORD = 'jane chooses this one';
 const SCHEDULER_PASSWORD = 'the scheduler picks this';
 const TEMP_WORKER_PASSWORD = 'temp worker passphrase';
 
+/** The value of the option labelled $label in a <select> on $page. */
+function optionValue(Response $page, string $label): string
+{
+    if (!preg_match('/<option value="([^"]+)"[^>]*>' . preg_quote(htmlspecialchars($label, ENT_QUOTES), '/') . '<\/option>/', $page->body, $match)) {
+        throw new Failure("no option labelled '$label'");
+    }
+    return html_entity_decode($match[1], ENT_QUOTES);
+}
+
 /** Signs an employee in and checks the panel opens (after the password page, when one is due). */
 function employeeSignIn(Client $client, string $email, string $password): Response
 {
@@ -123,17 +132,57 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
             throw new Failure('the scheduler grid has no dates');
         }
         $scheduler->post('/scheduler/index.php', [
-            'action' => 'save_schedule', 'employee_name' => 'John Doe',
+            'action' => 'save_schedule', 'employee_id' => optionValue($page, 'John Doe'),
             'dates[0]' => $sunday[1], 'starts[0]' => '09:00', 'ends[0]' => '17:00',
         ])->expectStatus(200)->expectText('updated successfully');
     });
 
     step('the employee sees today\'s shift', function () use ($scheduler, $employee, $today) {
         $scheduler->post('/scheduler/index.php', [
-            'action' => 'save_schedule', 'employee_name' => 'John Doe',
+            'action' => 'save_schedule', 'employee_id' => optionValue($scheduler->get('/scheduler/index.php'), 'John Doe'),
             'dates[0]' => $today, 'starts[0]' => '09:00', 'ends[0]' => '17:00',
         ])->expectStatus(200);
         $employee->get('/empleado.php')->expectStatus(200)->expectText('9:00 AM - 5:00 PM');
+    });
+
+    step('two employees with the same name stay apart', function () use ($base, $admin, $scheduler, $photo, $today) {
+        $admin->get('/admin/dashboard.php');
+        $password = temporaryPasswordOn($admin->post('/admin/dashboard.php', [
+            'action' => 'add_employee', 'emp_name' => 'John Doe', 'emp_email' => 'john.second@example.com',
+        ]));
+        $second = new Client($base);
+        employeeSignIn($second, 'john.second@example.com', $password)->expectRedirect('empleado.php');
+        choosePassword($second, '/password.php', $password, 'the second john passphrase', 'empleado.php');
+        // The other John's punch, photo and shift are not this one's.
+        $second->get('/empleado.php')->expectText('No records for today.')->expectNoText('class="photo-thumb"')
+            ->expectNoText('9:00 AM - 5:00 PM');
+        if (!preg_match('/photo\.php\?id=(\d+)/', $admin->get('/admin/dashboard.php')->body, $id)) {
+            throw new Failure('the dashboard has no photo link');
+        }
+        $second->get("/photo.php?id={$id[1]}")->expectStatus(404);
+
+        // Pickers tell them apart by email, and each filter shows only its own punches.
+        $schedulerPage = $scheduler->get('/scheduler/index.php')->expectText('John Doe (john@example.com)')
+            ->expectText('John Doe (john.second@example.com)');
+        $second->post('/empleado.php', ['record_type' => 'entrada'], $photo)->expectText('Clock-in recorded successfully.');
+        $dashboard = $admin->get('/admin/dashboard.php');
+        $first = optionValue($dashboard, 'John Doe (john@example.com)');
+        $other = optionValue($dashboard, 'John Doe (john.second@example.com)');
+        $count = fn (string $id) => substr_count($admin->get("/admin/dashboard.php?date=$today&employee=$id")->body, 'value="delete_record"');
+        if ($count($first) !== 1 || $count($other) !== 1 || $count('') !== 2) {
+            throw new Failure('the employee filter mixes up the two John Does');
+        }
+        $csv = $admin->get("/admin/export.php?date=$today&employee=$other")->expectStatus(200);
+        if (substr_count($csv->body, "\n") !== 2) {
+            throw new Failure("the export for one John Doe has the wrong rows:\n{$csv->body}");
+        }
+        $admin->get('/admin/dashboard.php')
+            ->expectText('<div class="stat-number">2</div><div class="stat-label">Present today');
+        $scheduler->post('/scheduler/index.php', [
+            'action' => 'save_schedule', 'employee_id' => optionValue($schedulerPage, 'John Doe (john.second@example.com)'),
+            'dates[0]' => $today, 'starts[0]' => '13:00', 'ends[0]' => '21:00',
+        ])->expectText('John Doe (john.second@example.com)');
+        $second->get('/empleado.php')->expectText('1:00 PM - 9:00 PM')->expectNoText('9:00 AM - 5:00 PM');
     });
 
     step('the administrator signs in again and sees the punch', function () use ($base, $admin) {
@@ -167,7 +216,8 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
     });
 
     step('a photo is served only to the admin and to the employee who took it', function () use ($base, $admin, $employee) {
-        if (!preg_match('/photo\.php\?id=(\d+)/', $admin->get('/admin/dashboard.php')->body, $id)) {
+        $john = optionValue($admin->get('/admin/dashboard.php'), 'John Doe (john@example.com)');
+        if (!preg_match('/photo\.php\?id=(\d+)/', $admin->get("/admin/dashboard.php?employee=$john")->body, $id)) {
             throw new Failure('the dashboard has no photo link');
         }
         $url = "/photo.php?id={$id[1]}";
@@ -236,7 +286,9 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         if (count(glob("$app/uploads/*")) !== $photos - 1) {
             throw new Failure('deleting the punch left its photo behind');
         }
-        $admin->get('/admin/dashboard.php')->expectNoText('value="delete_record"');
+        if (substr_count($admin->get('/admin/dashboard.php')->body, 'value="delete_record"') !== substr_count($page->body, 'value="delete_record"') - 1) {
+            throw new Failure('the punch is still listed after its delete');
+        }
     });
 
     step('an employee deleted while signed in is signed out at their next request', function () use ($base, $admin, $photo) {
@@ -260,6 +312,39 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
             ->expectStatus(200)->expectText('name="password"')->expectNoText('recorded successfully');
         $temp->get('/empleado.php')->expectNoText('?logout=1');
         $admin->get('/admin/dashboard.php')->expectNoText('Temp Worker');
+    });
+
+    step('removing access keeps the history, and adding the email again brings it back', function () use ($base, $admin, $photo, $today) {
+        $admin->get('/admin/dashboard.php');
+        $password = temporaryPasswordOn($admin->post('/admin/dashboard.php', [
+            'action' => 'add_employee', 'emp_name' => 'Rehire Test', 'emp_email' => 'rehire@example.com',
+        ]));
+        $worker = new Client($base);
+        employeeSignIn($worker, 'rehire@example.com', $password)->expectRedirect('empleado.php');
+        choosePassword($worker, '/password.php', $password, 'rehire test passphrase', 'empleado.php');
+        $worker->post('/empleado.php', ['record_type' => 'entrada'], $photo)->expectText('Clock-in recorded successfully.');
+
+        $page = $admin->get('/admin/dashboard.php');
+        if (!preg_match('/rehire@example\.com<\/td>.*?name="id" value="(\d+)"/s', $page->body, $id)) {
+            throw new Failure('no forms next to rehire@example.com');
+        }
+        $admin->post('/admin/dashboard.php', ['action' => 'delete_employee', 'id' => $id[1]])->expectRedirect('dashboard.php');
+        $after = $admin->get("/admin/dashboard.php?date=$today")->expectNoText('rehire@example.com</td>')
+            ->expectText('Rehire Test — access removed');
+        if (!preg_match('/<td>Rehire Test<\/td>/', $after->body)) {
+            throw new Failure('the punch of a removed employee lost its name');
+        }
+        $worker->get('/empleado.php')->expectText('name="password"');
+        employeeSignIn(new Client($base), 'rehire@example.com', 'rehire test passphrase')->expectText('Invalid credentials.');
+
+        $again = temporaryPasswordOn($admin->post('/admin/dashboard.php', [
+            'action' => 'add_employee', 'emp_name' => 'Rehire Test', 'emp_email' => 'Rehire@Example.com',
+        ])->expectText('reactivated'));
+        $back = new Client($base);
+        employeeSignIn($back, 'rehire@example.com', $again)->expectRedirect('empleado.php');
+        choosePassword($back, '/password.php', $again, 'rehire test again', 'empleado.php');
+        $back->get('/empleado.php')->expectText('class="photo-thumb"')->expectNoText('No records for today.');
+        $admin->get('/admin/dashboard.php')->expectText('rehire@example.com</td>')->expectNoText('access removed');
     });
 
     step('a reset gives a new temporary password and the old one stops working', function () use ($base, $admin, $scheduler) {
