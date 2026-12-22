@@ -117,13 +117,14 @@ Lo que hace el código:
 - **Contraseñas:** con hash de `password_hash()` (bcrypt), de al menos 8 caracteres, y nunca una de las antiguas contraseñas publicadas. No se crea ninguna cuenta de fábrica: la página de configuración crea el primer administrador y luego se cierra. El administrador nunca escribe la contraseña de nadie: las cuentas nuevas y restablecidas reciben una temporal, que se muestra una vez y debe cambiarse al iniciar sesión por primera vez. Los correos se comparan sin distinguir mayúsculas.
 - **SQL:** toda consulta que recibe datos del usuario es una sentencia preparada de PDO.
 - **Salida:** escapada con `htmlspecialchars` a través de la función `e()`.
+- **Inicios de sesión:** tras 5 intentos fallidos para una cuenta, o 20 desde una dirección, en 15 minutos, el formulario rechaza más intentos hasta que el más antiguo sale de esa ventana. Las cuentas que no existen también cuentan, y reciben el mismo mensaje y tardan lo mismo que una contraseña incorrecta, así que nada revela qué cuentas existen. El panel informa de los intentos fallidos de entrar como administrador en las últimas 24 horas. Detrás de un proxy inverso todos los clientes comparten la dirección del proxy, así que sube `MAX_FAILURES_PER_IP` en `includes/functions.php` si ese límite estorba.
 - **Sesiones:** la cookie es `HttpOnly` y `SameSite=Lax`, y `Secure` con HTTPS. PHP rechaza los ID de sesión que no creó él, e iniciar sesión emite uno nuevo. Cerrar sesión termina solo ese rol.
 - **Formularios:** cada formulario lleva un token CSRF de la sesión, que el servidor revisa antes de cambiar nada, y los borrados son formularios POST, nunca enlaces.
 - **Archivos privados:** la base de datos, las fotos y el código están fuera de la carpeta pública, y cada foto se muestra solo a un administrador o al empleado que la tomó.
 - **Exportación CSV:** un valor que empieza como fórmula (`=`, `+`, `-`, `@`) lleva un apóstrofo delante, así que un nombre preparado no se ejecuta en Excel ni en LibreOffice. Los números, como las longitudes negativas, se conservan.
 - **Fotos:** se revisa su tipo MIME real (`finfo`, no lo que dice el navegador), con límite de 5 MB, y se guardan con nombres aleatorios.
 
-Lo que todavía no hace: límite de intentos de login y encabezados de seguridad como una Content Security Policy. Úsala en una red de confianza, o refuérzala antes de exponerla a internet.
+Lo que todavía no hace: encabezados de seguridad como una Content Security Policy. Úsala en una red de confianza, o refuérzala antes de exponerla a internet.
 
 ## Exportación CSV
 

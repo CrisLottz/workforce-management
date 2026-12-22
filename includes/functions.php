@@ -156,6 +156,85 @@ function passwordMatches(string $role, array|false $account, string $password): 
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// Sign-in throttling (issue #21)
+// Failed sign-ins are counted per account and per address over a sliding window. Past the limit, the
+// form refuses further tries, even with the right password, until the oldest failure leaves the
+// window. Unknown accounts count too, so the lockout doesn't reveal which ones exist.
+// ---------------------------------------------------------------------------
+const LOGIN_WINDOW_SECONDS = 15 * 60;
+const MAX_FAILURES_PER_ACCOUNT = 5;
+// Higher, because people behind one office router or proxy share an address.
+const MAX_FAILURES_PER_IP = 20;
+// Failures are kept this long, as the log of failed sign-ins.
+const LOGIN_FAILURES_KEPT_SECONDS = 30 * 24 * 3600;
+
+/** The client's address. Proxy headers are ignored: anyone can send them. */
+function clientIp(): string
+{
+    return (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+}
+
+/** Seconds until $subject (a username or email) may try to sign in again as $role; 0 if it may now. */
+function signInWaitSeconds(string $role, string $subject): int
+{
+    $since = time() - LOGIN_WINDOW_SECONDS;
+    $checks = [
+        ["SELECT failed_at FROM login_failures WHERE role = ? AND subject = ? AND failed_at > ? ORDER BY failed_at DESC LIMIT " . MAX_FAILURES_PER_ACCOUNT,
+            [$role, $subject, $since], MAX_FAILURES_PER_ACCOUNT],
+        ["SELECT failed_at FROM login_failures WHERE ip = ? AND failed_at > ? ORDER BY failed_at DESC LIMIT " . MAX_FAILURES_PER_IP,
+            [clientIp(), $since], MAX_FAILURES_PER_IP],
+    ];
+    $wait = 0;
+    foreach ($checks as [$sql, $params, $limit]) {
+        $stmt = db()->prepare($sql);
+        $stmt->execute($params);
+        $times = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        if (count($times) >= $limit) {
+            $wait = max($wait, (int) min($times) + LOGIN_WINDOW_SECONDS - time());
+        }
+    }
+    return max(0, $wait);
+}
+
+function recordSignInFailure(string $role, string $subject): void
+{
+    db()->prepare("INSERT INTO login_failures (role, subject, ip, failed_at) VALUES (?, ?, ?, ?)")
+        ->execute([$role, $subject, clientIp(), time()]);
+    db()->prepare("DELETE FROM login_failures WHERE failed_at < ?")->execute([time() - LOGIN_FAILURES_KEPT_SECONDS]);
+}
+
+function clearSignInFailures(string $role, string $subject): void
+{
+    db()->prepare("DELETE FROM login_failures WHERE role = ? AND subject = ?")->execute([$role, $subject]);
+}
+
+/** The message for a form that must wait, in whole minutes. */
+function signInWaitMessage(int $seconds): string
+{
+    $minutes = max(1, (int) ceil($seconds / 60));
+    return sprintf(t($minutes === 1 ? 'too_many_attempts_one' : 'too_many_attempts'), $minutes);
+}
+
+/**
+ * One sign-in attempt: refuses it while throttled, checks the password, and counts or clears failures.
+ * Returns null when the password matched, or the error to show. A refused try isn't counted, so
+ * someone hammering the form can't keep the real owner locked out beyond the window.
+ */
+function attemptSignIn(string $role, string $subject, array|false $account, string $password, string $wrongMessage): ?string
+{
+    $wait = signInWaitSeconds($role, $subject);
+    if ($wait > 0) {
+        return signInWaitMessage($wait);
+    }
+    if (passwordMatches($role, $account, $password)) {
+        clearSignInFailures($role, $subject);
+        return null;
+    }
+    recordSignInFailure($role, $subject);
+    return $wrongMessage;
+}
+
 function setAccountPassword(string $role, int $id, string $password, bool $mustChange): void
 {
     $table = ACCOUNT_TABLES[$role];

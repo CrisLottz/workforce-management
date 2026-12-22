@@ -97,6 +97,19 @@ function schemaMigrations(): array
             "ALTER TABLE employees ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE scheduler_users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0",
         ],
+        // 2 — issue #21: failed sign-ins, to slow down password guessing. Also the log of failed
+        // administrator sign-ins the dashboard reports.
+        2 => [
+            "CREATE TABLE login_failures (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                role TEXT NOT NULL,
+                subject TEXT NOT NULL,
+                ip TEXT NOT NULL,
+                failed_at INTEGER NOT NULL
+            )",
+            "CREATE INDEX login_failures_subject ON login_failures (role, subject, failed_at)",
+            "CREATE INDEX login_failures_ip ON login_failures (ip, failed_at)",
+        ],
     ];
 }
 

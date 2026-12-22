@@ -37,6 +37,7 @@ Versions are `MAJOR.MINOR.PATCH`, tagged `vX.Y.Z` on `main`. The first version w
   - accounts still on `Admin123*` or `password123` from older versions must choose a new password at their next sign-in;
   - emails are stored in lower case and compared without regard to case.
 - **Schema migrations:** `includes/db.php` applies numbered schema changes once each, tracked in SQLite's `user_version`, so old and new databases end up the same. `tests/upgrade.php` checks an install made before them keeps its data.
+- **Password guessing is slowed down** (issue #21): after 5 failed sign-ins for one account, or 20 from one address, within 15 minutes, the three login forms and the password page refuse further tries until the oldest leaves the window. Unknown accounts count too and answer like a wrong password. Failures are kept for 30 days in a new `login_failures` table (migration 2), and the dashboard reports failed administrator sign-ins of the last 24 hours.
 
 ## Before this changelog (03/2026 – 06/2026)
 

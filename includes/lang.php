@@ -282,6 +282,12 @@ $_translations = [
     'reset_password'        => 'Reset password',
     'confirm_reset_password'=> 'Give %s a new temporary password? Their current password stops working.',
     'confirm_delete_scheduler'=> 'Delete this scheduler account? It will no longer be able to sign in.',
+
+    // ---- Sign-in throttling ------------------------------------------------
+    'too_many_attempts'     => 'Too many failed attempts. Try again in %d minutes.',
+    'too_many_attempts_one' => 'Too many failed attempts. Try again in a minute.',
+    'failed_admin_signins'  => '⚠️ %d failed administrator sign-ins in the last 24 hours.',
+    'failed_admin_signins_one'=> '⚠️ 1 failed administrator sign-in in the last 24 hours.',
 ],
 
 // =========================================================================
@@ -483,6 +489,12 @@ $_translations = [
     'reset_password'        => 'Restablecer contraseña',
     'confirm_reset_password'=> '¿Dar a %s una contraseña temporal nueva? Su contraseña actual dejará de funcionar.',
     'confirm_delete_scheduler'=> '¿Eliminar esta cuenta de planificador? Ya no podrá iniciar sesión.',
+
+    // ---- Sign-in throttling ------------------------------------------------
+    'too_many_attempts'     => 'Demasiados intentos fallidos. Vuelve a intentarlo en %d minutos.',
+    'too_many_attempts_one' => 'Demasiados intentos fallidos. Vuelve a intentarlo en un minuto.',
+    'failed_admin_signins'  => '⚠️ %d intentos fallidos de entrar como administrador en las últimas 24 horas.',
+    'failed_admin_signins_one'=> '⚠️ 1 intento fallido de entrar como administrador en las últimas 24 horas.',
 ],
 
 ];
