@@ -143,7 +143,7 @@ $employee = $_GET['employee'] ?? '';
 $type = $_GET['type'] ?? '';
 $records = getFilteredRecords($date, $employee, $type);
 $employees = getEmployees();
-$summary = getSummaryByEmployee($records);
+$summary = getDailySummary($date, $employee);
 
 // Extraer lista de empleados con acceso al sistema
 $dbEmployees = db()->query("SELECT id, full_name, email FROM employees WHERE active = 1 ORDER BY full_name ASC, email ASC")->fetchAll();
@@ -160,18 +160,9 @@ $presentTodayStmt = db()->prepare("SELECT COUNT(DISTINCT COALESCE('id:' || emplo
 $presentTodayStmt->execute([appDate()]);
 $presentToday = (int) $presentTodayStmt->fetchColumn();
 
-$totalMinutes = 0;
-$durationCount = 0;
-foreach ($summary as $item) {
-    if ($item['duration'] !== '--') {
-        preg_match('/(\d+)h\s+(\d+)m/', $item['duration'], $match);
-        if ($match) {
-            $totalMinutes += ((int)$match[1] * 60) + (int)$match[2];
-            $durationCount++;
-        }
-    }
-}
-$avgHours = $durationCount ? round(($totalMinutes / 60) / $durationCount, 1) . 'h' : '0h';
+// Average hours per employee and day, over the days with at least one finished shift.
+$worked = array_filter(array_column($summary, 'minutes'));
+$avgHours = $worked ? round(array_sum($worked) / count($worked) / 60, 1) . 'h' : '0h';
 ?>
 <!DOCTYPE html>
 <html lang="<?= currentLang() ?>">
@@ -395,12 +386,18 @@ $avgHours = $durationCount ? round(($totalMinutes / 60) / $durationCount, 1) . '
                     <div class="employee-avatar"><?= e(mb_strtoupper(mb_substr($item['name'], 0, 1))) ?></div>
                     <div>
                         <strong><?= e($item['name']) ?></strong><br>
-                        <span class="hint"><?= e((string)$item['count']) ?> <?= t('records') ?></span>
+                        <span class="hint"><?= $date === '' ? e($item['date']) . ' · ' : '' ?><?= e((string)$item['count']) ?> <?= t('records') ?></span>
+                        <?php if ($item['open'] !== null): ?>
+                            <br><span class="badge badge-entrada"><?= e(sprintf(t('open_since'), $item['open'])) ?></span>
+                        <?php endif; ?>
+                        <?php if ($item['unmatched_out'] > 0): ?>
+                            <br><span class="badge badge-salida"><?= e(sprintf(t($item['unmatched_out'] === 1 ? 'unmatched_out_one' : 'unmatched_out'), $item['unmatched_out'])) ?></span>
+                        <?php endif; ?>
                     </div>
                     <div class="actions">
-                        <div><div class="time-main"><?= e($item['entrada'] ?? '--:--') ?></div><div class="time-label"><?= t('clock_in') ?></div></div>
-                        <div><div class="time-main"><?= e($item['salida'] ?? '--:--') ?></div><div class="time-label"><?= t('clock_out') ?></div></div>
-                        <div><div class="time-main"><?= e($item['duration']) ?></div><div class="time-label"><?= t('duration') ?></div></div>
+                        <div><div class="time-main"><?= e($item['first_in'] ?? '--:--') ?></div><div class="time-label"><?= t('first_clock_in') ?></div></div>
+                        <div><div class="time-main"><?= e($item['last_out'] ?? '--:--') ?><?= $item['last_out_date'] !== null && $item['last_out_date'] !== $item['date'] ? ' <small title="' . e($item['last_out_date']) . '">(+1)</small>' : '' ?></div><div class="time-label"><?= t('last_clock_out') ?></div></div>
+                        <div><div class="time-main"><?= $item['minutes'] > 0 || $item['last_out'] !== null ? e(formatMinutes($item['minutes'])) : '--' ?></div><div class="time-label"><?= t('time_worked') ?></div></div>
                     </div>
                 </div>
             <?php endforeach; ?>

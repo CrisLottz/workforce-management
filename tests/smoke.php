@@ -185,6 +185,28 @@ exit(runAgainstApp(dirname(__DIR__), null, function (string $base, string $app):
         $second->get('/empleado.php')->expectText('1:00 PM - 9:00 PM')->expectNoText('9:00 AM - 5:00 PM');
     });
 
+    step('the daily summary adds up breaks and pairs a night shift across midnight', function () use ($admin, $app) {
+        // Punches with set times can't come through the clock-in form, so they go straight into the database.
+        $pdo = new PDO("sqlite:$app/data/attendance.sqlite");
+        $john = (int) $pdo->query("SELECT id FROM employees WHERE email = 'john@example.com'")->fetchColumn();
+        $insert = $pdo->prepare("INSERT INTO attendance_records (employee_id, full_name, record_type, record_date, record_time,
+            recorded_at, timezone, photo_path, created_at) VALUES (?, 'John Doe', ?, ?, ?, ?, 'America/Denver', 'uploads/none.png', ?)");
+        foreach ([['entrada', '2026-03-02 08:06:00'], ['salida', '2026-03-02 12:31:00'], ['entrada', '2026-03-02 13:15:00'],
+                  ['salida', '2026-03-02 17:02:00'], ['entrada', '2026-03-03 22:00:00'], ['salida', '2026-03-04 06:00:00'],
+                  ['entrada', '2026-03-05 09:00:00']] as [$type, $at]) {
+            $insert->execute([$john, $type, substr($at, 0, 10), substr($at, 11), $at, $at]);
+        }
+        $admin->get("/admin/dashboard.php?date=2026-03-02&employee=$john")->expectText('08:06:00')->expectText('17:02:00')
+            ->expectText('08h 12m')->expectText('<div class="stat-number">8.2h</div>');
+        $admin->get("/admin/dashboard.php?date=2026-03-03&employee=$john")->expectText('22:00:00')->expectText('06:00:00 <small')
+            ->expectText('08h 00m');
+        $admin->get("/admin/dashboard.php?date=2026-03-04&employee=$john")->expectNoText('without a clock-in');
+        $admin->get("/admin/dashboard.php?date=2026-03-05&employee=$john")->expectText('Open since 09:00:00');
+        $admin->get("/admin/dashboard.php?date=2026-03-02&employee=$john&type=entrada&lang=es")->expectText('08h 12m')
+            ->expectText('Tiempo trabajado');
+        $admin->get('/admin/dashboard.php?lang=en');
+    });
+
     step('the administrator signs in again and sees the punch', function () use ($base, $admin) {
         $again = new Client($base);
         $again->get('/admin/login.php')->expectStatus(200);

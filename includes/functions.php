@@ -398,7 +398,7 @@ function getEmployees(bool $activeOnly = false): array
  * Punches matching the dashboard's filters, newest first. The name shown is the employee's current one;
  * a punch's own copy of the name is used only when it belongs to no account.
  */
-function getFilteredRecords(?string $date, ?string $employee, ?string $type): array
+function getFilteredRecords(?string $date, ?string $employee, ?string $type, ?array $between = null): array
 {
     $sql = "SELECT r.id, r.employee_id, COALESCE(e.full_name, r.full_name) AS full_name, r.record_type,
                 r.record_date, r.record_time, r.recorded_at, r.timezone, r.latitude, r.longitude, r.accuracy,
@@ -410,6 +410,10 @@ function getFilteredRecords(?string $date, ?string $employee, ?string $type): ar
     if (!empty($date)) {
         $sql .= " AND r.record_date = ?";
         $params[] = $date;
+    }
+    if ($between !== null) { // [first date, last date], both included
+        $sql .= " AND r.record_date BETWEEN ? AND ?";
+        array_push($params, ...$between);
     }
     // $employee is a value from getEmployees(): an employee id, or `name:` for punches without an account.
     if (!empty($employee) && str_starts_with($employee, 'name:')) {
@@ -436,45 +440,26 @@ function recordOwnerKey(array $record): string
     return $record['employee_id'] !== null ? 'id:' . $record['employee_id'] : 'name:' . $record['full_name'];
 }
 
-function getSummaryByEmployee(array $records): array
+/**
+ * The dashboard's daily summary for the date and employee filters (issue #15); see dailySummary().
+ * The record-type filter doesn't apply: a summary of only clock-ins would mean nothing. With a date,
+ * the day before and after are read too, so a night shift pairs across midnight, and only that date's
+ * rows are returned.
+ */
+function getDailySummary(?string $date, ?string $employee): array
 {
-    $summary = [];
-
-    foreach ($records as $record) {
-        $name = recordOwnerKey($record);
-        if (!isset($summary[$name])) {
-            $summary[$name] = [
-                'name' => $record['full_name'],
-                'entrada' => null,
-                'salida' => null,
-                'duration' => '--',
-                'count' => 0
-            ];
-        }
-
-        $summary[$name]['count']++;
-        if ($record['record_type'] === 'entrada' && $summary[$name]['entrada'] === null) {
-            $summary[$name]['entrada'] = $record['record_time'];
-            $summary[$name]['entrada_at'] = $record['recorded_at'];
-        }
-        if ($record['record_type'] === 'salida' && $summary[$name]['salida'] === null) {
-            $summary[$name]['salida'] = $record['record_time'];
-            $summary[$name]['salida_at'] = $record['recorded_at'];
-        }
+    $from = $until = null;
+    if (!empty($date) && ($day = DateTimeImmutable::createFromFormat('!Y-m-d', $date))) {
+        $from = $day->modify('-1 day')->format('Y-m-d');
+        $until = $day->modify('+1 day')->format('Y-m-d');
     }
-
-    foreach ($summary as &$item) {
-        if (!empty($item['entrada_at']) && !empty($item['salida_at'])) {
-            $start = new DateTime($item['entrada_at']);
-            $end = new DateTime($item['salida_at']);
-            if ($end >= $start) {
-                $diff = $start->diff($end);
-                $item['duration'] = sprintf('%02dh %02dm', ($diff->days * 24) + $diff->h, $diff->i);
-            }
-        }
-    }
-
-    return array_values($summary);
+    $records = getFilteredRecords(null, $employee, null, $from === null ? null : [$from, $until]);
+    $punches = array_map(static fn (array $r): array => [
+        'key' => recordOwnerKey($r), 'name' => $r['full_name'], 'type' => $r['record_type'],
+        'date' => $r['record_date'], 'time' => $r['record_time'], 'at' => $r['recorded_at'], 'tz' => $r['timezone'],
+    ], $records);
+    $rows = dailySummary($punches);
+    return $from === null ? $rows : array_values(array_filter($rows, static fn (array $row): bool => $row['date'] === $date));
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
