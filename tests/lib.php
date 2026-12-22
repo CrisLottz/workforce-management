@@ -275,7 +275,9 @@ function runAgainstApp(string $root, ?callable $prepare, callable $suite): int
     $server = proc_open(
         [PHP_BINARY, '-S', "127.0.0.1:$port", '-t', "$app/public",
             '-d', 'error_reporting=' . E_ALL, '-d', 'display_errors=0', '-d', 'log_errors=1',
-            '-d', "error_log=$errorLog", '-d', "session.save_path=$work/sessions"],
+            '-d', "error_log=$errorLog", '-d', "session.save_path=$work/sessions",
+            // A known upload limit, below the app's 5 MB, whatever this machine's php.ini says.
+            '-d', 'upload_max_filesize=1M', '-d', 'post_max_size=8M'],
         [0 => ['pipe', 'r'], 1 => ['file', "$work/server.log", 'w'], 2 => ['file', "$work/server.log", 'a']],
         $pipes,
         $app

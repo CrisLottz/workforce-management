@@ -62,7 +62,7 @@ Every screenshot uses fictitious people and placeholder photos.
 ```bash
 git clone https://github.com/CrisLottz/workforce-management.git
 cd workforce-management
-php -S localhost:8000 -t public
+php -S localhost:8000 -t public   # add -d upload_max_filesize=5M -d post_max_size=6M for 5 MB photos
 ```
 
 Open <http://localhost:8000/admin/>. A fresh install has no accounts, so the first visit asks you to create the administrator; do it right after installing, before anyone else can reach the app. From the dashboard, add your employees and scheduler accounts: each one gets a temporary password, shown once for you to hand over, and chooses their own at the first sign-in. Then open <http://localhost:8000> and choose a role.
@@ -78,6 +78,7 @@ Open <http://localhost:8000/admin/>. A fresh install has no accounts, so the fir
   - **Shared hosting** where the document root can't change: put the contents of `public/` in `public_html/`, and `includes/` next to `public_html/`, one level up. The pages find `includes/` one level above themselves.
   - **If the project root is served anyway**, the `.htaccess` files make Apache refuse everything outside `public/` (it needs `AllowOverride AuthConfig` or `All`), and the app answers under `/public/`.
 - **Requirements:** PHP 8.1 or later with the `pdo_sqlite`, `fileinfo` and `mbstring` extensions, behind Apache or Nginx.
+- **Photo size:** photos can be up to 5 MB, but PHP's defaults allow 2 MB per file. Set `upload_max_filesize = 5M` and `post_max_size = 6M` in `php.ini` (Apache's `mod_php`, or `php -S`); hosts that run PHP-FPM read them from `public/.user.ini`, which ships with them. The panel shows the limit in effect, the smaller of the app's and PHP's, and explains a photo that is too large.
 - **Writable folders:** the web server must be able to write to `data/` and `uploads/`; the app creates both.
 - **HTTPS:** browsers share the location only over HTTPS (or on `localhost`), so clock-ins over plain HTTP have no coordinates.
 
@@ -122,7 +123,7 @@ What the code does:
 - **Forms:** every form carries a per-session CSRF token, checked on the server before anything changes, and deletes are POST forms, never links.
 - **Private files:** the database, the photos and the code sit outside the web root, and each photo is shown only to an administrator or to the employee who took it.
 - **CSV export:** a value that starts like a formula (`=`, `+`, `-`, `@`) gets a leading apostrophe, so a crafted name can't run in Excel or LibreOffice. Numbers such as negative longitudes are kept.
-- **Photo uploads:** checked by their real MIME type (`finfo`, not the browser's claim), limited to 5 MB, and saved under random names.
+- **Photo uploads:** checked by their real MIME type (`finfo`, not the browser's claim), limited to 5 MB (or PHP's lower limit), and saved under random names.
 
 What it doesn't do yet: security headers such as a Content Security Policy. Treat it as an app for a trusted network, or harden it before exposing it to the internet.
 

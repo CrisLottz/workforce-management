@@ -236,8 +236,7 @@ $_translations = [
 
     // ---- functions.php error messages ------------------------------------
     'photo_required'        => 'You must upload a valid photo.',
-    'photo_upload_error'    => 'There was a problem uploading the photo.',
-    'photo_size_limit'      => 'The photo exceeds the 5 MB limit.',
+    'photo_upload_error'    => 'The server couldn\'t receive the photo. Try again, and tell your administrator if it keeps happening.',
     'photo_format'          => 'Only JPG, PNG or WEBP images are allowed.',
     'photo_save_error'      => 'Could not save the photo.',
 
@@ -314,6 +313,11 @@ $_translations = [
     'schedule_too_long'     => '%s: the shift is longer than 16 hours. An end before the start means the shift ends the next day.',
     'schedule_unknown_employee'=> 'That employee doesn\'t exist or no longer has access. Nothing was saved.',
     'ends_next_day'         => 'Ends the next day',
+
+    // ---- Photo uploads -----------------------------------------------------
+    'photo_too_large'       => 'The photo is larger than %s, the most this server accepts. Take it at a lower resolution, or ask your administrator to raise the limit.',
+    'photo_partial'         => 'The photo didn\'t finish uploading. Check your connection and try again.',
+    'photo_limit_hint'      => 'JPEG, PNG or WebP, up to %s.',
 ],
 
 // =========================================================================
@@ -469,8 +473,7 @@ $_translations = [
 
     // ---- functions.php error messages ------------------------------------
     'photo_required'        => 'Debe subir una fotografía válida.',
-    'photo_upload_error'    => 'Hubo un problema al subir la fotografía.',
-    'photo_size_limit'      => 'La fotografía supera el límite de 5 MB.',
+    'photo_upload_error'    => 'El servidor no pudo recibir la foto. Inténtalo de nuevo, y avisa al administrador si sigue pasando.',
     'photo_format'          => 'Solo se permiten imágenes JPG, PNG o WEBP.',
     'photo_save_error'      => 'No se pudo guardar la fotografía.',
 
@@ -547,6 +550,11 @@ $_translations = [
     'schedule_too_long'     => '%s: el turno dura más de 16 horas. Un fin anterior al inicio significa que el turno termina al día siguiente.',
     'schedule_unknown_employee'=> 'Ese empleado no existe o ya no tiene acceso. No se guardó nada.',
     'ends_next_day'         => 'Termina al día siguiente',
+
+    // ---- Photo uploads -----------------------------------------------------
+    'photo_too_large'       => 'La foto pesa más de %s, el máximo que acepta este servidor. Tómala con menos resolución, o pide al administrador que suba el límite.',
+    'photo_partial'         => 'La foto no terminó de subirse. Revisa tu conexión e inténtalo de nuevo.',
+    'photo_limit_hint'      => 'JPEG, PNG o WebP, hasta %s.',
 ],
 
 ];

@@ -259,8 +259,9 @@ if ($me !== null) {
                 <input type="hidden" name="record_type" value="<?= e($nextPunch) ?>">
                 <div class="form-group">
                     <label for="photo"><?= t('photo_evidence') ?></label>
-                    <input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" required>
-                    <div class="hint" style="margin-top:.5rem;"><?= t('photo_hint') ?></div>
+                    <input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" required
+                        data-max-bytes="<?= photoSizeLimit() ?>" data-too-large="<?= e(sprintf(t('photo_too_large'), formatMegabytes(photoSizeLimit()))) ?>">
+                    <div class="hint" style="margin-top:.5rem;"><?= t('photo_hint') ?> <?= e(sprintf(t('photo_limit_hint'), formatMegabytes(photoSizeLimit()))) ?></div>
                 </div>
 
                 <div class="card" style="background:#f8fafc; margin-top:1rem;">

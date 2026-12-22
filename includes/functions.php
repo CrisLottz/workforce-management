@@ -336,18 +336,33 @@ function expectedPunch(?array $lastPunch): string
     return nextPunchType($lastPunch['record_type'] ?? null, $at, time());
 }
 
+// The app's own limit for a punch photo. PHP's upload_max_filesize and post_max_size must allow it too
+// (see the README); photoSizeLimit() is the smaller of the three.
+const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+
+/** The largest photo this server accepts: the app's limit, or PHP's when that is lower (issue #29). */
+function photoSizeLimit(): int
+{
+    return min(PHOTO_MAX_BYTES, iniBytes((string) ini_get('upload_max_filesize')), iniBytes((string) ini_get('post_max_size')));
+}
+
 function saveUploadedPhoto(array $file): string
 {
+    // PHP's own verdict first: when it rejects an upload (too large, cut off) there is no temporary file.
+    $error = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($error !== UPLOAD_ERR_OK) {
+        if (uploadErrorKey($error) === 'photo_upload_error') {
+            error_log("Punch photo not received: PHP upload error $error"); // a server problem, for the administrator
+        }
+        throw new RuntimeException(sprintf(t(uploadErrorKey($error)), formatMegabytes(photoSizeLimit())));
+    }
+
     if (empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
         throw new RuntimeException(t('photo_required'));
     }
 
-    if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
-        throw new RuntimeException(t('photo_upload_error'));
-    }
-
-    if (($file['size'] ?? 0) > 5 * 1024 * 1024) {
-        throw new RuntimeException(t('photo_size_limit'));
+    if (($file['size'] ?? 0) > photoSizeLimit()) {
+        throw new RuntimeException(sprintf(t('photo_too_large'), formatMegabytes(photoSizeLimit())));
     }
 
     $finfo = new finfo(FILEINFO_MIME_TYPE);
