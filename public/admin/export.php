@@ -6,7 +6,8 @@ requireAdmin();
 $date = $_GET['date'] ?? '';
 $employee = $_GET['employee'] ?? '';
 $type = $_GET['type'] ?? '';
-$records = getFilteredRecords($date, $employee, $type);
+// Streamed (issue #23): rows are read and written one at a time, so a long history doesn't fill memory.
+$records = filteredRecordsStatement($date, $employee, $type);
 
 header('Content-Type: text/csv; charset=utf-8');
 header('Content-Disposition: attachment; filename=attendance_export_' . date('Ymd_His') . '.csv');

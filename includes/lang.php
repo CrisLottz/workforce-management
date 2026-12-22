@@ -322,6 +322,11 @@ $_translations = [
     // ---- Location ----------------------------------------------------------
     'location_required'     => 'Your location is required to clock in or out. Allow location access for this site, wait for "Location captured", and try again.',
     'location_approximate'  => 'Approximate',
+
+    // ---- Pagination --------------------------------------------------------
+    'pagination_showing'    => 'Showing %1$d–%2$d of %3$d records',
+    'page_previous'         => '← Previous',
+    'page_next'             => 'Next →',
 ],
 
 // =========================================================================
@@ -563,6 +568,11 @@ $_translations = [
     // ---- Location ----------------------------------------------------------
     'location_required'     => 'Se necesita tu ubicación para marcar. Permite el acceso a la ubicación para este sitio, espera a que diga "Ubicación capturada" e inténtalo de nuevo.',
     'location_approximate'  => 'Aproximada',
+
+    // ---- Pagination --------------------------------------------------------
+    'pagination_showing'    => 'Mostrando %1$d–%2$d de %3$d registros',
+    'page_previous'         => '← Anterior',
+    'page_next'             => 'Siguiente →',
 ],
 
 ];

@@ -20,3 +20,4 @@ header{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-dark) 1
 .lang-switcher--light .lang-option{color:var(--text-light)}.lang-switcher--light .lang-option:hover{color:var(--primary);background:rgba(37,99,235,.1)}.lang-switcher--light .lang-option.active{color:var(--primary);background:rgba(37,99,235,.15)}.lang-switcher--light .lang-sep{color:var(--text-light)}
 .inline-form{display:inline;margin:0}
 .alert-warning{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}.temp-password code{font-size:1.1rem;font-weight:700;letter-spacing:.05em;background:#fff;padding:.1rem .45rem;border-radius:6px;user-select:all}.row-actions{white-space:nowrap}.row-actions .inline-form+.inline-form{margin-left:.35rem}
+.pagination{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-top:1rem}
