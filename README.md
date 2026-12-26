@@ -176,19 +176,19 @@ The smoke test copies the app to a temporary folder, so it never reads or change
 <table>
   <tr>
     <td width="33%" valign="top">
+      <a href="https://github.com/CrisLottz/nexus-affiliate-gateway"><img src="https://raw.githubusercontent.com/CrisLottz/nexus-affiliate-gateway/main/docs/brand/nexus-affiliate-gateway_social_preview.jpg" alt="Nexus Affiliate Gateway"></a><br>
+      <a href="https://github.com/CrisLottz/nexus-affiliate-gateway"><b>Nexus Affiliate Gateway</b></a><br>
+      A personal link for every promoter, and a live ranking of the leads they bring.
+    </td>
+    <td width="33%" valign="top">
+      <a href="https://github.com/CrisLottz/CoreAsset-InventoryManagement-web-client"><img src="https://raw.githubusercontent.com/CrisLottz/CoreAsset-InventoryManagement-web-client/main/docs/brand/coreasset_social_preview.jpg" alt="CoreAsset"></a><br>
+      <a href="https://github.com/CrisLottz/CoreAsset-InventoryManagement-web-client"><b>CoreAsset</b></a><br>
+      A white-label inventory: every asset, where it is and who has it.
+    </td>
+    <td width="33%" valign="top">
       <a href="https://github.com/CrisLottz/app-walkthrough-skill"><img src="https://raw.githubusercontent.com/CrisLottz/app-walkthrough-skill/main/docs/brand/app-walkthrough-skill_social_preview.jpg" alt="App Walkthrough Skill"></a><br>
       <a href="https://github.com/CrisLottz/app-walkthrough-skill"><b>App Walkthrough Skill</b></a><br>
       Your AI agent records a narrated demo video of your web app.
-    </td>
-    <td width="33%" valign="top">
-      <a href="https://github.com/CrisLottz/wayfinder"><img src="https://raw.githubusercontent.com/CrisLottz/wayfinder/main/docs/brand/wayfinder_social_preview.jpg" alt="Wayfinder"></a><br>
-      <a href="https://github.com/CrisLottz/wayfinder"><b>Wayfinder</b></a><br>
-      A local voice agent for Windows: ask it where something is and it shows you.
-    </td>
-    <td width="33%" valign="top">
-      <a href="https://github.com/CrisLottz/vaultscapes"><img src="https://raw.githubusercontent.com/CrisLottz/vaultscapes/main/docs/brand/vaultscapes_social_preview.jpg" alt="Vaultscapes"></a><br>
-      <a href="https://github.com/CrisLottz/vaultscapes"><b>Vaultscapes</b></a><br>
-      Your Obsidian vault as a galaxy, a brain or a synoptic chart.
     </td>
   </tr>
 </table>
