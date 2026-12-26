@@ -1,25 +1,40 @@
-<div align="center">
+<h1 align="center">Workforce Management</h1>
 
-# Workforce Management
+<p align="center">
+  <b>Marcación con foto y GPS, horarios semanales y reportes de asistencia.</b><br>
+  Una sola app PHP autoalojada, con un panel para cada rol:<br>
+  empleado, encargado de horarios y administrador.
+</p>
 
-**Marcación con foto y GPS, horarios semanales y reportes de asistencia, en una sola app PHP autoalojada.**
+<p align="center">
+  <a href="https://github.com/CrisLottz/workforce-management/actions/workflows/ci.yml"><img alt="Checks" src="https://img.shields.io/github/actions/workflow/status/CrisLottz/workforce-management/ci.yml?branch=main&label=checks&style=flat-square"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/CrisLottz/workforce-management?label=licencia&style=flat-square&color=8C1D33"></a>
+  <a href="https://www.php.net"><img alt="PHP: 8.1+" src="https://img.shields.io/badge/PHP-8.1%2B-8C1D33?style=flat-square"></a>
+  <img alt="dependencias: ninguna" src="https://img.shields.io/badge/dependencias-ninguna-8C1D33?style=flat-square">
+  <img alt="app en: inglés | español" src="https://img.shields.io/badge/app%20en-ingl%C3%A9s%20%7C%20espa%C3%B1ol-8C1D33?style=flat-square">
+</p>
 
-[English](README.md) · Español
+<p align="center">
+  <a href="https://www.php.net"><img alt="PHP" src="https://img.shields.io/badge/PHP-2A2E35?style=for-the-badge&logo=php&logoColor=ECE7DC"></a>
+  <a href="https://www.sqlite.org"><img alt="SQLite" src="https://img.shields.io/badge/SQLite-2A2E35?style=for-the-badge&logo=sqlite&logoColor=ECE7DC"></a>
+  <img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-2A2E35?style=for-the-badge&logo=javascript&logoColor=ECE7DC">
+</p>
 
-[![PHP 8.1+](https://img.shields.io/badge/PHP-8.1+-777BB4?style=for-the-badge&logo=php&logoColor=white)](https://www.php.net/)
-[![SQLite](https://img.shields.io/badge/SQLite-3-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
-![Sin dependencias](https://img.shields.io/badge/dependencias-ninguna-2EA44F?style=for-the-badge)
-![Inglés y español](https://img.shields.io/badge/i18n-EN%20%7C%20ES-0891B2?style=for-the-badge)
-[![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-2EA44F?style=for-the-badge)](LICENSE)
+<p align="center">
+  <a href="#inicio-rápido">Inicio rápido</a> ·
+  <a href="#funciones">Funciones</a> ·
+  <a href="#cómo-funciona">Cómo funciona</a> ·
+  <a href="#seguridad">Seguridad</a> ·
+  <a href="CHANGELOG.md">Changelog (en inglés)</a>
+</p>
 
-[![CI](https://img.shields.io/github/actions/workflow/status/CrisLottz/workforce-management/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/CrisLottz/workforce-management/actions/workflows/ci.yml)
-[![Último commit](https://img.shields.io/github/last-commit/CrisLottz/workforce-management?style=flat-square)](https://github.com/CrisLottz/workforce-management/commits/main)
-[![Issues abiertos](https://img.shields.io/github/issues/CrisLottz/workforce-management?style=flat-square)](https://github.com/CrisLottz/workforce-management/issues)
-[![Estrellas](https://img.shields.io/github/stars/CrisLottz/workforce-management?style=flat-square)](https://github.com/CrisLottz/workforce-management/stargazers)
+<p align="center">
+  <a href="README.md">English</a> · <b>Español</b>
+</p>
 
-<img src="docs/images/admin-dashboard-es.png" alt="Panel de administración: accesos de empleados, totales del día, filtros y el resumen diario de horas de cada empleado" width="900">
-
-</div>
+<p align="center">
+  <img src="docs/images/admin-dashboard-es.png" alt="Panel de administración: accesos de empleados, totales del día, filtros y el resumen diario de horas de cada empleado" width="900">
+</p>
 
 ## Tres roles, una app
 
