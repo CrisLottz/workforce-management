@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/brand/workforce-management_logo_512.png" alt="The Workforce Management logo: a striped calendar of the week's shifts, with today in red" width="140">
+</p>
+
 <h1 align="center">Workforce Management</h1>
 
 <p align="center">
