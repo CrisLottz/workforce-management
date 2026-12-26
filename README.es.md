@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/brand/workforce-management_logo_512.png" alt="El logo de Workforce Management: el calendario de turnos de la semana, a franjas, con el día de hoy en rojo" width="140">
+</p>
+
 <h1 align="center">Workforce Management</h1>
 
 <p align="center">
