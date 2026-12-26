@@ -171,6 +171,28 @@ php tests/settings.php # includes/config.php con valores distintos a los de fáb
 
 La prueba de humo copia la app a una carpeta temporal, así que nunca lee ni cambia tus propios `data/` y `uploads/`. Sirve la copia con el servidor integrado de PHP y recorre cada rol con las cuentas de ejemplo. Falla si un paso se rompe o si PHP registra cualquier advertencia o aviso. GitHub Actions ejecuta las tres, junto con `php -l` en cada archivo, en PHP 8.1 y 8.4 en cada pull request.
 
+## Más proyectos
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <a href="https://github.com/CrisLottz/app-walkthrough-skill"><img src="https://raw.githubusercontent.com/CrisLottz/app-walkthrough-skill/main/docs/brand/app-walkthrough-skill_social_preview.jpg" alt="App Walkthrough Skill"></a><br>
+      <a href="https://github.com/CrisLottz/app-walkthrough-skill"><b>App Walkthrough Skill</b></a><br>
+      Tu agente de IA graba un video demo narrado de tu app web.
+    </td>
+    <td width="33%" valign="top">
+      <a href="https://github.com/CrisLottz/wayfinder"><img src="https://raw.githubusercontent.com/CrisLottz/wayfinder/main/docs/brand/wayfinder_social_preview.jpg" alt="Wayfinder"></a><br>
+      <a href="https://github.com/CrisLottz/wayfinder"><b>Wayfinder</b></a><br>
+      Un agente de voz local para Windows: pregúntale dónde está algo y te lo muestra.
+    </td>
+    <td width="33%" valign="top">
+      <a href="https://github.com/CrisLottz/vaultscapes"><img src="https://raw.githubusercontent.com/CrisLottz/vaultscapes/main/docs/brand/vaultscapes_social_preview.jpg" alt="Vaultscapes"></a><br>
+      <a href="https://github.com/CrisLottz/vaultscapes"><b>Vaultscapes</b></a><br>
+      Tu vault de Obsidian como galaxia, cerebro o cuadro sinóptico.
+    </td>
+  </tr>
+</table>
+
 ## Licencia
 
 [MIT](LICENSE)
