@@ -53,6 +53,7 @@ Versions are `MAJOR.MINOR.PATCH`, tagged `vX.Y.Z` on `main`. The first version w
 - **Allowed places** (issue #42): the administrator can add the places where people may punch, each with its coordinates and a radius, and every new punch is compared with them. A punch outside is saved and flagged with its distance from the nearest place, and the dashboard and the export can show only those. `GEOFENCE_REFUSE` in `includes/config.php` refuses them instead. The export has three new columns at the end: place, distance and area. Schema migration 5.
 - **The daily summary pairs punches of the same second** (issue #53): it took the clock-out first and showed an open shift plus a clock-out without a clock-in.
 - **README header**: the project's own logo, its badges and links to the main sections, in both languages.
+- **New style for the logo and the social preview card** (PR #61): a Swiss poster in black, white and red.
 
 ## Before this changelog (03/2026 – 06/2026)
 
